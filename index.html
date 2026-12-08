@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Warehouse Order Fulfillment Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div><div class="eyebrow">WAREHOUSE MANAGEMENT</div><h1>Order Fulfillment Tracker</h1></div>
+    <div id="sessionArea" class="session-area"><span id="userLabel">Not signed in</span><button id="logoutBtn" class="secondary hidden">Sign out</button></div>
+  </header>
+
+  <main class="container">
+    <section id="authPanel" class="panel auth-panel">
+      <div><h2>Sign in to your workspace</h2><p class="muted">Create an account or sign in to access the shared online order database.</p></div>
+      <form id="authForm" class="auth-form">
+        <label>Email<input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters"></label>
+        <div class="actions"><button type="submit">Sign in</button><button type="button" id="signupBtn" class="secondary">Create account</button></div>
+      </form>
+      <p id="authMessage" class="message" aria-live="polite"></p>
+    </section>
+
+    <section id="appPanel" class="hidden">
+      <section class="stats">
+        <article class="stat"><span>Total Orders</span><strong id="totalCount">0</strong></article>
+        <article class="stat pending"><span>Pending</span><strong id="pendingCount">0</strong></article>
+        <article class="stat packed"><span>Packed</span><strong id="packedCount">0</strong></article>
+        <article class="stat shipped"><span>Shipped</span><strong id="shippedCount">0</strong></article>
+      </section>
+
+      <div class="grid">
+        <section class="panel">
+          <div class="section-heading"><div><h2>Place New Order</h2><p class="muted">Add a customer order and its items.</p></div></div>
+          <form id="orderForm">
+            <div class="form-grid">
+              <label>Order ID<input id="orderId" type="number" min="1" step="1" required></label>
+              <label>Customer name<input id="customer" maxlength="49" required placeholder="e.g. Rahim"></label>
+            </div>
+            <div class="section-heading items-heading"><h3>Items</h3><button type="button" id="addItemBtn" class="secondary small">+ Add item</button></div>
+            <div id="itemsContainer"></div>
+            <button type="submit">Place Order</button>
+            <p id="orderMessage" class="message" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="section-heading"><div><h2>Find Orders</h2><p class="muted">Search by customer or filter by status.</p></div></div>
+          <div class="search-controls">
+            <label>Customer name<input id="searchCustomer" placeholder="Search customer"></label>
+            <label>Status<select id="searchStatus"><option value="">All statuses</option><option>Pending</option><option>Packed</option><option>Shipped</option></select></label>
+          </div>
+          <button id="clearSearchBtn" class="secondary">Clear filters</button>
+          <div class="section-heading report-heading"><h2>Shipment Report</h2><button id="shipmentBtn" class="secondary small">Show shipped</button></div>
+          <p class="muted small-text">Shows all orders currently marked as Shipped, matching the original C project.</p>
+        </section>
+      </div>
+
+      <section class="panel orders-panel">
+        <div class="section-heading"><div><h2>All Orders</h2><p class="muted">Order records stored in the online database.</p></div><button id="refreshBtn" class="secondary">Refresh</button></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Order ID</th><th>Customer</th><th>Items</th><th>Status</th><th>Next action</th></tr></thead><tbody id="ordersBody"><tr><td colspan="5" class="empty">No orders yet.</td></tr></tbody></table>
+        </div>
+        <p id="listMessage" class="message" aria-live="polite"></p>
+      </section>
+    </section>
+    <footer>Warehouse Order Fulfillment Tracker · Student demo project</footer>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
