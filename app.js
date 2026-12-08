@@ -7,7 +7,58 @@ const supabaseClient = window.supabase.createClient(
 let currentUser = null;
 let orders = [];
 
+// ==============================
+// HELPER FUNCTIONS
+// ==============================
+
+function el(id) {
+    return document.getElementById(id);
+}
+
+function showMessage(id, message, isError = false) {
+    const element = el(id);
+    if (!element) return;
+
+    element.textContent = message;
+    element.classList.toggle("error", isError);
+}
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+// ==============================
+// SHOW LOGIN / DASHBOARD
+// ==============================
+
+function showLogin() {
+    el("authPanel").classList.remove("hidden");
+    el("appPanel").classList.add("hidden");
+
+    el("logoutBtn").classList.add("hidden");
+    el("userLabel").classList.add("hidden");
+}
+
+function showDashboard() {
+    el("authPanel").classList.add("hidden");
+    el("appPanel").classList.remove("hidden");
+
+    el("logoutBtn").classList.remove("hidden");
+    el("userLabel").classList.remove("hidden");
+
+    el("userLabel").textContent = currentUser?.email || "";
+}
+
+// ==============================
 // GET CURRENT USER
+// ==============================
+
 async function getCurrentUser() {
     const { data, error } = await supabaseClient.auth.getUser();
 
@@ -20,102 +71,138 @@ async function getCurrentUser() {
     return currentUser;
 }
 
-// SHOW LOGIN
-function showLogin() {
-    document.getElementById("authPanel").style.display = "block";
-    document.getElementById("appPanel").style.display = "none";
-}
-
-// SHOW DASHBOARD
-function showDashboard() {
-    document.getElementById("authPanel").style.display = "none";
-    document.getElementById("appPanel").style.display = "block";
-
-    const label = document.getElementById("userLabel");
-    if (label && currentUser) {
-        label.textContent = currentUser.email;
-    }
-}
-
+// ==============================
 // LOGIN
+// ==============================
+
 async function login(event) {
     event.preventDefault();
 
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
+    const email = el("email").value.trim();
+    const password = el("password").value;
 
     if (!email || !password) {
-        alert("Please enter email and password.");
+        showMessage("authMessage", "Enter email and password.", true);
         return;
     }
 
-    const { error } = await supabaseClient.auth.signInWithPassword({
-        email,
-        password
-    });
+    const button = el("authForm").querySelector(
+        'button[type="submit"]'
+    );
 
-    if (error) {
-        alert(error.message);
-        return;
+    button.disabled = true;
+    showMessage("authMessage", "Logging in...");
+
+    try {
+        const { error } = await supabaseClient.auth.signInWithPassword({
+            email,
+            password
+        });
+
+        if (error) throw error;
+
+        const user = await getCurrentUser();
+
+        if (!user) {
+            throw new Error("Could not verify your account.");
+        }
+
+        showDashboard();
+        await loadOrders();
+
+        showMessage("authMessage", "");
+
+    } catch (error) {
+        console.error("Login error:", error);
+        showMessage("authMessage", error.message, true);
+
+    } finally {
+        button.disabled = false;
     }
-
-    await getCurrentUser();
-    showDashboard();
-    await loadOrders();
 }
 
+// ==============================
 // SIGNUP
+// ==============================
+
+function openSignup() {
+    el("signupModal").classList.remove("hidden");
+    showMessage("signupMessage", "");
+}
+
+function closeSignup() {
+    el("signupModal").classList.add("hidden");
+}
+
 async function signup(event) {
     event.preventDefault();
 
-    const email = document.getElementById("signupEmail").value.trim();
-    const password = document.getElementById("signupPassword").value;
-    const confirmPassword = document.getElementById("confirmPassword").value;
-
-    const message = document.getElementById("signupMessage");
+    const email = el("signupEmail").value.trim();
+    const password = el("signupPassword").value;
+    const confirmPassword = el("confirmPassword").value;
 
     if (password.length < 6) {
-        message.textContent = "Password must be at least 6 characters.";
+        showMessage(
+            "signupMessage",
+            "Password must be at least 6 characters.",
+            true
+        );
         return;
     }
 
     if (password !== confirmPassword) {
-        message.textContent = "Passwords do not match.";
+        showMessage(
+            "signupMessage",
+            "Passwords do not match.",
+            true
+        );
         return;
     }
 
-    const { data, error } = await supabaseClient.auth.signUp({
-        email,
-        password
-    });
+    const button = el("signupForm").querySelector(
+        'button[type="submit"]'
+    );
 
-    if (error) {
-        message.textContent = error.message;
-        return;
+    button.disabled = true;
+    showMessage("signupMessage", "Creating account...");
+
+    try {
+        const { data, error } = await supabaseClient.auth.signUp({
+            email,
+            password
+        });
+
+        if (error) throw error;
+
+        if (data.session && data.user) {
+            currentUser = data.user;
+
+            closeSignup();
+            showDashboard();
+            await loadOrders();
+
+            alert("Account created successfully!");
+
+        } else {
+            showMessage(
+                "signupMessage",
+                "Account created. Please login after completing email confirmation if required."
+            );
+        }
+
+    } catch (error) {
+        console.error("Signup error:", error);
+        showMessage("signupMessage", error.message, true);
+
+    } finally {
+        button.disabled = false;
     }
-
-    if (data.session) {
-        currentUser = data.user;
-        closeSignup();
-        showDashboard();
-        await loadOrders();
-        alert("Account created successfully!");
-    } else {
-        message.textContent = "Account created. Please login.";
-    }
 }
 
-// OPEN SIGNUP MODAL
-function openSignup() {
-    document.getElementById("signupModal").style.display = "flex";
-}
-
-// CLOSE SIGNUP MODAL
-function closeSignup() {
-    document.getElementById("signupModal").style.display = "none";
-}
-
+// ==============================
 // LOGOUT
+// ==============================
+
 async function logout() {
     const { error } = await supabaseClient.auth.signOut();
 
@@ -126,30 +213,54 @@ async function logout() {
 
     currentUser = null;
     orders = [];
+
+    el("ordersBody").innerHTML =
+        '<tr><td colspan="5" class="empty">No orders yet.</td></tr>';
+
+    el("shipmentReportBody").innerHTML =
+        '<tr><td colspan="5" class="empty">No shipped orders yet.</td></tr>';
+
+    updateDashboardCounts();
     showLogin();
 }
 
-// ADD ITEM ROW
+// ==============================
+// ADD ORDER ITEM
+// ==============================
+
 function addItemRow() {
-    const container = document.getElementById("itemsContainer");
+    const container = el("itemsContainer");
 
     const row = document.createElement("div");
     row.className = "item-row";
 
-    row.innerHTML = `
-        <input type="text" class="item-id"
-            placeholder="Item ID" required>
+    const itemInput = document.createElement("input");
+    itemInput.type = "text";
+    itemInput.className = "item-id";
+    itemInput.placeholder = "Item ID";
+    itemInput.required = true;
 
-        <input type="number" class="item-quantity"
-            placeholder="Quantity" min="1" value="1" required>
+    const quantityInput = document.createElement("input");
+    quantityInput.type = "number";
+    quantityInput.className = "item-quantity";
+    quantityInput.placeholder = "Quantity";
+    quantityInput.min = "1";
+    quantityInput.value = "1";
+    quantityInput.required = true;
 
-        <button type="button" class="remove-item">Remove</button>
-    `;
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "remove-btn";
+    removeButton.textContent = "Remove";
 
+    row.append(itemInput, quantityInput, removeButton);
     container.appendChild(row);
 }
 
-// LOAD ONLY CURRENT USER ORDERS
+// ==============================
+// LOAD ONLY LOGGED-IN USER ORDERS
+// ==============================
+
 async function loadOrders() {
     const user = await getCurrentUser();
 
@@ -166,9 +277,14 @@ async function loadOrders() {
         .order("created_at", { ascending: false });
 
     if (error) {
-        console.error(error);
-        document.getElementById("listMessage").textContent =
-            "Could not load orders: " + error.message;
+        console.error("Load orders error:", error);
+
+        showMessage(
+            "listMessage",
+            "Could not load orders: " + error.message,
+            true
+        );
+
         return;
     }
 
@@ -179,7 +295,10 @@ async function loadOrders() {
     renderShipmentReport();
 }
 
-// CREATE ORDER
+// ==============================
+// PLACE NEW ORDER
+// ==============================
+
 async function placeOrder(event) {
     event.preventDefault();
 
@@ -187,11 +306,12 @@ async function placeOrder(event) {
 
     if (!user) {
         alert("Please login first.");
+        showLogin();
         return;
     }
 
-    const orderId = Number(document.getElementById("orderId").value);
-    const customer = document.getElementById("customer").value.trim();
+    const orderId = Number(el("orderId").value);
+    const customer = el("customer").value.trim();
 
     const rows = document.querySelectorAll(
         "#itemsContainer .item-row"
@@ -199,62 +319,107 @@ async function placeOrder(event) {
 
     const items = [];
 
-    rows.forEach(row => {
-        const itemId = row.querySelector(".item-id")?.value.trim();
+    for (const row of rows) {
+        const itemId = row.querySelector(".item-id").value.trim();
+
         const quantity = Number(
-            row.querySelector(".item-quantity")?.value
+            row.querySelector(".item-quantity").value
         );
 
-        if (itemId && Number.isInteger(quantity) && quantity > 0) {
-            items.push({
-                item_id: itemId,
-                quantity: quantity
-            });
+        if (
+            !itemId ||
+            !Number.isInteger(quantity) ||
+            quantity <= 0
+        ) {
+            showMessage(
+                "orderMessage",
+                "Enter a valid item ID and quantity.",
+                true
+            );
+            return;
         }
-    });
 
-    if (!Number.isSafeInteger(orderId) || orderId <= 0 ||
-        !customer || items.length === 0) {
-        alert("Please enter valid order information.");
+        items.push({
+            item_id: itemId,
+            quantity: quantity
+        });
+    }
+
+    if (
+        !Number.isSafeInteger(orderId) ||
+        orderId <= 0 ||
+        !customer ||
+        items.length === 0
+    ) {
+        showMessage(
+            "orderMessage",
+            "Please complete all order information.",
+            true
+        );
         return;
     }
 
-    const { error } = await supabaseClient
-        .from("orders")
-        .insert([{
-            order_id: orderId,
-            customer: customer,
-            items: items,
-            status: "Pending",
-            user_id: user.id
-        }]);
+    const button = el("orderForm").querySelector(
+        'button[type="submit"]'
+    );
 
-    if (error) {
-        console.error(error);
-        alert("Order creation failed: " + error.message);
-        return;
+    button.disabled = true;
+    showMessage("orderMessage", "Saving order...");
+
+    try {
+        const { error } = await supabaseClient
+            .from("orders")
+            .insert([{
+                order_id: orderId,
+                customer: customer,
+                items: items,
+                status: "Pending",
+                user_id: user.id
+            }]);
+
+        if (error) throw error;
+
+        el("orderForm").reset();
+        el("itemsContainer").innerHTML = "";
+
+        addItemRow();
+
+        showMessage(
+            "orderMessage",
+            "Order created successfully!"
+        );
+
+        await loadOrders();
+
+    } catch (error) {
+        console.error("Order creation error:", error);
+
+        showMessage(
+            "orderMessage",
+            "Order creation failed: " + error.message,
+            true
+        );
+
+    } finally {
+        button.disabled = false;
     }
-
-    alert("Order created successfully!");
-
-    document.getElementById("orderForm").reset();
-
-    const container = document.getElementById("itemsContainer");
-    container.innerHTML = "";
-
-    addItemRow();
-
-    await loadOrders();
 }
 
+// ==============================
 // UPDATE ORDER STATUS
+// Pending -> Packed -> Shipped
+// ==============================
+
 async function updateStatus(orderId) {
     const user = await getCurrentUser();
 
-    if (!user) return;
+    if (!user) {
+        alert("Please login first.");
+        return;
+    }
 
     const order = orders.find(
-        o => Number(o.order_id) === Number(orderId)
+        item => Number(item.order_id) === Number(orderId)
     );
 
     if (!order) {
@@ -266,8 +431,10 @@ async function updateStatus(orderId) {
 
     if (order.status === "Pending") {
         nextStatus = "Packed";
+
     } else if (order.status === "Packed") {
         nextStatus = "Shipped";
+
     } else {
         alert("Order is already shipped.");
         return;
@@ -293,24 +460,21 @@ async function updateStatus(orderId) {
     await loadOrders();
 }
 
+// ==============================
 // RENDER ORDERS
+// ==============================
+
 function renderOrders() {
-    const body = document.getElementById("ordersBody");
+    const body = el("ordersBody");
 
-    if (!body) return;
+    const customerSearch = el("searchCustomer")
+        .value.trim().toLowerCase();
 
-    body.innerHTML = "";
-
-    const customerSearch =
-        document.getElementById("searchCustomer")?.value
-        .trim().toLowerCase() || "";
-
-    const statusSearch =
-        document.getElementById("searchStatus")?.value || "";
+    const statusSearch = el("searchStatus").value;
 
     const filtered = orders.filter(order => {
-        const customerMatch =
-            (order.customer || "").toLowerCase()
+        const customerMatch = (order.customer || "")
+            .toLowerCase()
             .includes(customerSearch);
 
         const statusMatch =
@@ -319,200 +483,214 @@ function renderOrders() {
         return customerMatch && statusMatch;
     });
 
-    const message = document.getElementById("listMessage");
+    body.innerHTML = "";
 
     if (filtered.length === 0) {
-        if (message) message.textContent = "No orders found.";
+        body.innerHTML =
+            '<tr><td colspan="5" class="empty">No orders found.</td></tr>';
+
         return;
     }
-
-    if (message) message.textContent = "";
 
     filtered.forEach(order => {
         const row = document.createElement("tr");
 
-        const itemDetails = (order.items || []).map(item =>
-            `${item.item_id} (Qty: ${item.quantity})`
-        ).join(", ");
+        const itemDetails = (order.items || []).map(item => {
+            return `${escapeHTML(item.item_id)} (Qty: ${escapeHTML(item.quantity)})`;
+        }).join("<br>");
 
         row.innerHTML = `
-            <td>${escapeHTML(order.order_id)}</td>
+            <td><strong>${escapeHTML(order.order_id)}</strong></td>
             <td>${escapeHTML(order.customer)}</td>
-            <td>${escapeHTML(itemDetails)}</td>
-            <td>${escapeHTML(order.status)}</td>
+            <td class="item-summary">${itemDetails}</td>
+            <td>
+                <span class="status status-${escapeHTML(order.status)}">
+                    ${escapeHTML(order.status)}
+                </span>
+            </td>
             <td></td>
         `;
 
         const actionCell = row.lastElementChild;
+        const button = document.createElement("button");
+
+        button.className = "small";
+
+        if (order.status === "Pending") {
+            button.textContent = "Mark Packed";
+
+        } else if (order.status === "Packed") {
+            button.textContent = "Mark Shipped";
+
+        } else {
+            button.textContent = "Completed";
+            button.disabled = true;
+        }
 
         if (order.status !== "Shipped") {
-            const button = document.createElement("button");
-            button.textContent = "Update Status";
-
             button.addEventListener("click", () => {
                 updateStatus(order.order_id);
             });
-
-            actionCell.appendChild(button);
-        } else {
-            actionCell.textContent = "Completed";
         }
 
+        actionCell.appendChild(button);
         body.appendChild(row);
     });
 }
 
-// SAFE HTML TEXT
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[char]);
-}
-
+// ==============================
 // DASHBOARD COUNTS
-function updateDashboardCounts() {
-    const total = orders.length;
-    const pending = orders.filter(o => o.status === "Pending").length;
-    const packed = orders.filter(o => o.status === "Packed").length;
-    const shipped = orders.filter(o => o.status === "Shipped").length;
+// ==============================
 
-    document.getElementById("totalCount").textContent = total;
-    document.getElementById("pendingCount").textContent = pending;
-    document.getElementById("packedCount").textContent = packed;
-    document.getElementById("shippedCount").textContent = shipped;
+function updateDashboardCounts() {
+    el("totalCount").textContent = orders.length;
+
+    el("pendingCount").textContent =
+        orders.filter(o => o.status === "Pending").length;
+
+    el("packedCount").textContent =
+        orders.filter(o => o.status === "Packed").length;
+
+    el("shippedCount").textContent =
+        orders.filter(o => o.status === "Shipped").length;
 }
 
-// FIND NOW
+// ==============================
+// SEARCH
+// ==============================
+
 function findNow() {
     renderOrders();
 }
 
-// CLEAR FILTERS
 function clearSearch() {
-    document.getElementById("searchCustomer").value = "";
-    document.getElementById("searchStatus").value = "";
+    el("searchCustomer").value = "";
+    el("searchStatus").value = "";
 
     renderOrders();
 }
 
+// ==============================
 // SHIPMENT REPORT
+// ==============================
+
 function renderShipmentReport() {
-    const body = document.getElementById("shipmentReportBody");
-    if (!body) return;
+    const body = el("shipmentReportBody");
+
+    const shipped = orders.filter(
+        order => order.status === "Shipped"
+    );
+
+    el("shipmentCount").textContent =
+        "Total shipped orders: " + shipped.length;
 
     body.innerHTML = "";
 
-    const shipped = orders.filter(o => o.status === "Shipped");
-
-    const count = document.getElementById("shipmentCount");
-    if (count) count.textContent = shipped.length;
-
     if (shipped.length === 0) {
-        body.textContent = "No shipped orders found.";
+        body.innerHTML =
+            '<tr><td colspan="5" class="empty">No shipped orders yet.</td></tr>';
+
         return;
     }
 
     shipped.forEach(order => {
-        const card = document.createElement("div");
-        card.className = "shipment-card";
-
-        const title = document.createElement("h3");
-        title.textContent = "Order #" + order.order_id;
-
-        const customer = document.createElement("p");
-        customer.textContent = "Customer: " + order.customer;
-
-        card.append(title, customer);
-
         (order.items || []).forEach(item => {
-            const line = document.createElement("p");
-            line.textContent =
-                `Item: ${item.item_id} | Quantity: ${item.quantity}`;
-            card.appendChild(line);
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+                <td>${escapeHTML(order.order_id)}</td>
+                <td>${escapeHTML(order.customer)}</td>
+                <td>${escapeHTML(item.item_id)}</td>
+                <td>${escapeHTML(item.quantity)}</td>
+                <td>
+                    <span class="status status-Shipped">Shipped</span>
+                </td>
+            `;
+
+            body.appendChild(row);
         });
-
-        const status = document.createElement("p");
-        status.textContent = "Status: Shipped";
-        card.appendChild(status);
-
-        body.appendChild(card);
     });
 }
 
+// ==============================
 // REFRESH
+// ==============================
+
 async function refreshOrders() {
     await loadOrders();
 }
 
-// INITIALIZE
+// ==============================
+// INITIALIZE APPLICATION
+// ==============================
+
 async function init() {
-    if (!window.SUPABASE_URL ||
-        !window.SUPABASE_ANON_KEY ||
-        !window.supabase) {
-        alert("Supabase configuration is missing.");
+    if (
+        !window.supabase ||
+        !window.SUPABASE_URL ||
+        !window.SUPABASE_ANON_KEY
+    ) {
+        alert("Supabase configuration is missing. Check config.js.");
         return;
     }
 
-    // LOGIN FORM
-    document.getElementById("authForm")
-        ?.addEventListener("submit", login);
+    // Login
+    el("authForm").addEventListener("submit", login);
 
-    // SIGNUP
-    document.getElementById("openSignupBtn")
-        ?.addEventListener("click", openSignup);
+    // Signup
+    el("openSignupBtn").addEventListener("click", openSignup);
+    el("signupForm").addEventListener("submit", signup);
+    el("closeSignupBtn").addEventListener("click", closeSignup);
+    el("modalBackdrop").addEventListener("click", closeSignup);
 
-    document.getElementById("signupForm")
-        ?.addEventListener("submit", signup);
+    // Logout
+    el("logoutBtn").addEventListener("click", logout);
 
-    document.getElementById("closeSignupBtn")
-        ?.addEventListener("click", closeSignup);
+    // Place order
+    el("orderForm").addEventListener("submit", placeOrder);
+    el("addItemBtn").addEventListener("click", addItemRow);
 
-    // LOGOUT
-    document.getElementById("logoutBtn")
-        ?.addEventListener("click", logout);
+    // Remove item
+    el("itemsContainer").addEventListener("click", event => {
+        if (event.target.classList.contains("remove-btn")) {
+            const rows = document.querySelectorAll(
+                "#itemsContainer .item-row"
+            );
 
-    // ORDER FORM
-    document.getElementById("orderForm")
-        ?.addEventListener("submit", placeOrder);
-
-    document.getElementById("addItemBtn")
-        ?.addEventListener("click", addItemRow);
-
-    document.getElementById("itemsContainer")
-        ?.addEventListener("click", event => {
-            if (event.target.classList.contains("remove-item")) {
-                event.target.closest(".item-row")?.remove();
+            if (rows.length > 1) {
+                event.target.closest(".item-row").remove();
+            } else {
+                alert("At least one item is required.");
             }
+        }
+    });
+
+    // Search
+    el("findNowBtn").addEventListener("click", findNow);
+    el("clearSearchBtn").addEventListener("click", clearSearch);
+
+    // Shipment report
+    el("shipmentBtn").addEventListener("click", () => {
+        renderShipmentReport();
+
+        el("shipmentReportPanel").classList.remove("hidden");
+
+        el("shipmentReportPanel").scrollIntoView({
+            behavior: "smooth"
         });
+    });
 
-    // SEARCH
-    document.getElementById("findNowBtn")
-        ?.addEventListener("click", findNow);
+    el("closeReportBtn").addEventListener("click", () => {
+        el("shipmentReportPanel").classList.add("hidden");
+    });
 
-    document.getElementById("clearSearchBtn")
-        ?.addEventListener("click", clearSearch);
+    // Refresh
+    el("refreshBtn").addEventListener("click", refreshOrders);
 
-    // SHIPMENT REPORT
-    document.getElementById("shipmentBtn")
-        ?.addEventListener("click", () => {
-            renderShipmentReport();
-            document.getElementById("shipmentReportPanel").style.display = "block";
-        });
+    // Initial item row
+    addItemRow();
 
-    document.getElementById("closeReportBtn")
-        ?.addEventListener("click", () => {
-            document.getElementById("shipmentReportPanel").style.display = "none";
-        });
-
-    // REFRESH
-    document.getElementById("refreshBtn")
-        ?.addEventListener("click", refreshOrders);
-
-    // INITIAL SESSION
+    // Restore login session
     const user = await getCurrentUser();
 
     if (user) {
@@ -521,15 +699,6 @@ async function init() {
     } else {
         showLogin();
     }
-
-    // AUTH STATE
-    supabaseClient.auth.onAuthStateChange((event) => {
-        if (event === "SIGNED_OUT") {
-            currentUser = null;
-            orders = [];
-            showLogin();
-        }
-    });
 }
 
 document.addEventListener("DOMContentLoaded", init);
