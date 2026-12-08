@@ -7,8 +7,7 @@ const supabaseClient = window.supabase.createClient(
 let currentUser = null;
 let orders = [];
 
-const $ = (id) => document.getElementById(id);
-
+// GET CURRENT USER
 async function getCurrentUser() {
     const { data, error } = await supabaseClient.auth.getUser();
 
@@ -23,8 +22,8 @@ async function getCurrentUser() {
 
 // LOGIN
 async function login() {
-    const email = $("loginEmail").value.trim();
-    const password = $("loginPassword").value;
+    const email = document.getElementById("loginEmail").value.trim();
+    const password = document.getElementById("loginPassword").value;
 
     if (!email || !password) {
         alert("Enter email and password.");
@@ -48,11 +47,11 @@ async function login() {
 
 // SIGNUP
 async function signup() {
-    const email = $("signupEmail").value.trim();
-    const password = $("signupPassword").value;
-    const confirmPassword = $("confirmPassword").value;
+    const email = document.getElementById("signupEmail").value.trim();
+    const password = document.getElementById("signupPassword").value;
+    const confirmPassword = document.getElementById("confirmPassword").value;
 
-    if (!email || !password) {
+    if (!email || !password || !confirmPassword) {
         alert("Please fill all fields.");
         return;
     }
@@ -88,7 +87,12 @@ async function signup() {
 
 // LOGOUT
 async function logout() {
-    await supabaseClient.auth.signOut();
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+        alert(error.message);
+        return;
+    }
 
     currentUser = null;
     orders = [];
@@ -96,7 +100,7 @@ async function logout() {
     showLogin();
 }
 
-// LOAD ONLY CURRENT USER ORDERS
+// LOAD ONLY OWN ORDERS
 async function loadOrders() {
     const user = await getCurrentUser();
 
@@ -119,8 +123,10 @@ async function loadOrders() {
     }
 
     orders = data || [];
+
     renderOrders();
     renderShipmentReport();
+    updateDashboardCounts();
 }
 
 // CREATE ORDER
@@ -132,54 +138,60 @@ async function placeOrder() {
         return;
     }
 
-    const customer = $("customerName").value.trim();
-    const orderId = Number($("orderId").value);
-    const itemId = $("itemId").value.trim();
-    const quantity = Number($("quantity").value);
+    const customer = document.getElementById("customerName").value.trim();
+    const orderId = Number(document.getElementById("orderId").value);
+    const itemId = document.getElementById("itemId").value.trim();
+    const quantity = Number(document.getElementById("quantity").value);
 
-    if (!customer || !orderId || !itemId || quantity < 1) {
+    if (!customer || !Number.isSafeInteger(orderId) ||
+        orderId <= 0 || !itemId ||
+        !Number.isInteger(quantity) || quantity <= 0) {
         alert("Please enter valid order information.");
         return;
     }
 
-    const items = [{
-        item_id: itemId,
-        qty: quantity
-    }];
+    const orderData = {
+        order_id: orderId,
+        customer: customer,
+        items: [{
+            item_id: itemId,
+            qty: quantity
+        }],
+        status: "Pending",
+        user_id: user.id
+    };
 
     const { error } = await supabaseClient
         .from("orders")
-        .insert([{
-            order_id: orderId,
-            customer: customer,
-            items: items,
-            status: "Pending",
-            user_id: user.id
-        }]);
+        .insert([orderData]);
 
     if (error) {
+        console.error("Order creation error:", error);
         alert("Order creation failed: " + error.message);
         return;
     }
 
     alert("Order created successfully!");
 
-    $("customerName").value = "";
-    $("orderId").value = "";
-    $("itemId").value = "";
-    $("quantity").value = "";
+    document.getElementById("customerName").value = "";
+    document.getElementById("orderId").value = "";
+    document.getElementById("itemId").value = "";
+    document.getElementById("quantity").value = "";
 
     await loadOrders();
 }
 
-// UPDATE ORDER STATUS
+// UPDATE STATUS
 async function updateStatus(orderId) {
     const user = await getCurrentUser();
 
-    if (!user) return;
+    if (!user) {
+        alert("Please login first.");
+        return;
+    }
 
     const order = orders.find(
-        item => Number(item.order_id) === Number(orderId)
+        o => Number(o.order_id) === Number(orderId)
     );
 
     if (!order) {
@@ -198,14 +210,20 @@ async function updateStatus(orderId) {
         return;
     }
 
-    const { error } = await supabaseClient
+    const { data, error } = await supabaseClient
         .from("orders")
         .update({ status: nextStatus })
         .eq("order_id", orderId)
-        .eq("user_id", user.id);
+        .eq("user_id", user.id)
+        .select();
 
     if (error) {
-        alert("Status update failed: " + error.message);
+        alert("Update failed: " + error.message);
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        alert("Order could not be updated.");
         return;
     }
 
@@ -214,20 +232,23 @@ async function updateStatus(orderId) {
 
 // RENDER ORDERS
 function renderOrders() {
-    const container = $("ordersList");
+    const container = document.getElementById("ordersList");
 
     if (!container) return;
 
     container.innerHTML = "";
 
-    const customerFilter = $("searchCustomer")?.value
+    const customerFilter =
+        document.getElementById("searchCustomer")?.value
         .trim().toLowerCase() || "";
 
-    const statusFilter = $("searchStatus")?.value || "";
+    const statusFilter =
+        document.getElementById("searchStatus")?.value || "";
 
     const filteredOrders = orders.filter(order => {
         const customerMatch =
-            order.customer.toLowerCase().includes(customerFilter);
+            (order.customer || "").toLowerCase()
+            .includes(customerFilter);
 
         const statusMatch =
             !statusFilter || order.status === statusFilter;
@@ -236,47 +257,48 @@ function renderOrders() {
     });
 
     if (filteredOrders.length === 0) {
-        container.innerHTML = "<p>No orders found.</p>";
+        container.textContent = "No orders found.";
         return;
     }
 
     filteredOrders.forEach(order => {
-        const itemDetails = Array.isArray(order.items)
-            ? order.items.map(item =>
-                `${item.item_id} (Qty: ${item.qty})`
-            ).join(", ")
-            : "";
-
         const div = document.createElement("div");
         div.className = "order-card";
 
-        const heading = document.createElement("h3");
-        heading.textContent = `Order #${order.order_id}`;
+        const title = document.createElement("h3");
+        title.textContent = "Order #" + order.order_id;
 
         const customer = document.createElement("p");
-        customer.textContent = `Customer: ${order.customer}`;
-
-        const items = document.createElement("p");
-        items.textContent = `Items: ${itemDetails}`;
+        customer.textContent = "Customer: " + order.customer;
 
         const status = document.createElement("p");
-        status.textContent = `Status: ${order.status}`;
+        status.textContent = "Status: " + order.status;
 
-        div.append(heading, customer, items, status);
+        div.append(title, customer);
+
+        (order.items || []).forEach(item => {
+            const itemText = document.createElement("p");
+            itemText.textContent =
+                "Item: " + item.item_id + " | Quantity: " + item.qty;
+
+            div.appendChild(itemText);
+        });
+
+        div.appendChild(status);
 
         if (order.status !== "Shipped") {
             const button = document.createElement("button");
             button.textContent = "Update Status";
-            button.addEventListener("click", () =>
-                updateStatus(order.order_id)
-            );
+
+            button.addEventListener("click", () => {
+                updateStatus(order.order_id);
+            });
+
             div.appendChild(button);
         }
 
         container.appendChild(div);
     });
-
-    updateDashboardCounts();
 }
 
 // DASHBOARD COUNTS
@@ -285,15 +307,22 @@ function updateDashboardCounts() {
     const packed = orders.filter(o => o.status === "Packed").length;
     const shipped = orders.filter(o => o.status === "Shipped").length;
 
-    if ($("pendingCount")) $("pendingCount").textContent = pending;
-    if ($("packedCount")) $("packedCount").textContent = packed;
-    if ($("shippedCount")) $("shippedCount").textContent = shipped;
-    if ($("totalCount")) $("totalCount").textContent = orders.length;
+    if (document.getElementById("pendingCount"))
+        document.getElementById("pendingCount").textContent = pending;
+
+    if (document.getElementById("packedCount"))
+        document.getElementById("packedCount").textContent = packed;
+
+    if (document.getElementById("shippedCount"))
+        document.getElementById("shippedCount").textContent = shipped;
+
+    if (document.getElementById("totalCount"))
+        document.getElementById("totalCount").textContent = orders.length;
 }
 
 // SHIPMENT REPORT
 function renderShipmentReport() {
-    const container = $("shipmentReportBody");
+    const container = document.getElementById("shipmentReportBody");
 
     if (!container) return;
 
@@ -304,7 +333,7 @@ function renderShipmentReport() {
     );
 
     if (shippedOrders.length === 0) {
-        container.innerHTML = "<p>No shipped orders found.</p>";
+        container.textContent = "No shipped orders found.";
         return;
     }
 
@@ -312,21 +341,22 @@ function renderShipmentReport() {
         const div = document.createElement("div");
         div.className = "shipment-card";
 
-        const heading = document.createElement("h3");
-        heading.textContent = `Order #${order.order_id}`;
+        const title = document.createElement("h3");
+        title.textContent = "Order #" + order.order_id;
 
         const customer = document.createElement("p");
-        customer.textContent = `Customer: ${order.customer}`;
+        customer.textContent = "Customer: " + order.customer;
 
         const status = document.createElement("p");
         status.textContent = "Status: Shipped";
 
-        div.append(heading, customer, status);
+        div.append(title, customer, status);
 
         (order.items || []).forEach(item => {
             const itemText = document.createElement("p");
             itemText.textContent =
-                `Item: ${item.item_id} | Quantity: ${item.qty}`;
+                "Item: " + item.item_id + " | Quantity: " + item.qty;
+
             div.appendChild(itemText);
         });
 
@@ -341,43 +371,64 @@ function findNow() {
 
 // CLEAR SEARCH
 function clearSearch() {
-    if ($("searchCustomer")) $("searchCustomer").value = "";
-    if ($("searchStatus")) $("searchStatus").value = "";
+    if (document.getElementById("searchCustomer"))
+        document.getElementById("searchCustomer").value = "";
+
+    if (document.getElementById("searchStatus"))
+        document.getElementById("searchStatus").value = "";
 
     renderOrders();
 }
 
 // SHOW DASHBOARD
 function showDashboard() {
-    if ($("loginSection")) $("loginSection").style.display = "none";
-    if ($("dashboardSection")) $("dashboardSection").style.display = "block";
+    if (document.getElementById("loginSection"))
+        document.getElementById("loginSection").style.display = "none";
+
+    if (document.getElementById("dashboardSection"))
+        document.getElementById("dashboardSection").style.display = "block";
 }
 
 // SHOW LOGIN
 function showLogin() {
-    if ($("loginSection")) $("loginSection").style.display = "block";
-    if ($("dashboardSection")) $("dashboardSection").style.display = "none";
+    if (document.getElementById("loginSection"))
+        document.getElementById("loginSection").style.display = "block";
+
+    if (document.getElementById("dashboardSection"))
+        document.getElementById("dashboardSection").style.display = "none";
 }
 
-// BUTTON EVENTS
+// EVENT LISTENERS
 function setupEvents() {
-    $("loginBtn")?.addEventListener("click", login);
-    $("signupBtn")?.addEventListener("click", signup);
-    $("logoutBtn")?.addEventListener("click", logout);
-    $("placeOrderBtn")?.addEventListener("click", placeOrder);
-    $("findNowBtn")?.addEventListener("click", findNow);
-    $("clearSearchBtn")?.addEventListener("click", clearSearch);
+    document.getElementById("loginBtn")
+        ?.addEventListener("click", login);
 
-    $("shipmentReportBtn")?.addEventListener("click", () => {
-        renderShipmentReport();
+    document.getElementById("signupBtn")
+        ?.addEventListener("click", signup);
 
-        if ($("shipmentReportPanel")) {
-            $("shipmentReportPanel").style.display = "block";
-            $("shipmentReportPanel").scrollIntoView({
-                behavior: "smooth"
-            });
-        }
-    });
+    document.getElementById("logoutBtn")
+        ?.addEventListener("click", logout);
+
+    document.getElementById("placeOrderBtn")
+        ?.addEventListener("click", placeOrder);
+
+    document.getElementById("findNowBtn")
+        ?.addEventListener("click", findNow);
+
+    document.getElementById("clearSearchBtn")
+        ?.addEventListener("click", clearSearch);
+
+    document.getElementById("shipmentReportBtn")
+        ?.addEventListener("click", () => {
+            renderShipmentReport();
+
+            const panel = document.getElementById("shipmentReportPanel");
+
+            if (panel) {
+                panel.style.display = "block";
+                panel.scrollIntoView({ behavior: "smooth" });
+            }
+        });
 }
 
 // INITIALIZE
@@ -398,7 +449,7 @@ async function init() {
         showLogin();
     }
 
-    supabaseClient.auth.onAuthStateChange((event, session) => {
+    supabaseClient.auth.onAuthStateChange((event) => {
         if (event === "SIGNED_OUT") {
             currentUser = null;
             orders = [];
