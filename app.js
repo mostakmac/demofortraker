@@ -20,13 +20,32 @@ async function getCurrentUser() {
     return currentUser;
 }
 
+// SHOW LOGIN
+function showLogin() {
+    document.getElementById("authPanel").style.display = "block";
+    document.getElementById("appPanel").style.display = "none";
+}
+
+// SHOW DASHBOARD
+function showDashboard() {
+    document.getElementById("authPanel").style.display = "none";
+    document.getElementById("appPanel").style.display = "block";
+
+    const label = document.getElementById("userLabel");
+    if (label && currentUser) {
+        label.textContent = currentUser.email;
+    }
+}
+
 // LOGIN
-async function login() {
-    const email = document.getElementById("loginEmail").value.trim();
-    const password = document.getElementById("loginPassword").value;
+async function login(event) {
+    event.preventDefault();
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
 
     if (!email || !password) {
-        alert("Enter email and password.");
+        alert("Please enter email and password.");
         return;
     }
 
@@ -41,28 +60,27 @@ async function login() {
     }
 
     await getCurrentUser();
-    await loadOrders();
     showDashboard();
+    await loadOrders();
 }
 
 // SIGNUP
-async function signup() {
+async function signup(event) {
+    event.preventDefault();
+
     const email = document.getElementById("signupEmail").value.trim();
     const password = document.getElementById("signupPassword").value;
     const confirmPassword = document.getElementById("confirmPassword").value;
 
-    if (!email || !password || !confirmPassword) {
-        alert("Please fill all fields.");
-        return;
-    }
+    const message = document.getElementById("signupMessage");
 
     if (password.length < 6) {
-        alert("Password must be at least 6 characters.");
+        message.textContent = "Password must be at least 6 characters.";
         return;
     }
 
     if (password !== confirmPassword) {
-        alert("Passwords do not match.");
+        message.textContent = "Passwords do not match.";
         return;
     }
 
@@ -72,17 +90,29 @@ async function signup() {
     });
 
     if (error) {
-        alert(error.message);
+        message.textContent = error.message;
         return;
     }
 
     if (data.session) {
-        await getCurrentUser();
-        await loadOrders();
+        currentUser = data.user;
+        closeSignup();
         showDashboard();
+        await loadOrders();
+        alert("Account created successfully!");
     } else {
-        alert("Account created. Please login.");
+        message.textContent = "Account created. Please login.";
     }
+}
+
+// OPEN SIGNUP MODAL
+function openSignup() {
+    document.getElementById("signupModal").style.display = "flex";
+}
+
+// CLOSE SIGNUP MODAL
+function closeSignup() {
+    document.getElementById("signupModal").style.display = "none";
 }
 
 // LOGOUT
@@ -96,11 +126,30 @@ async function logout() {
 
     currentUser = null;
     orders = [];
-
     showLogin();
 }
 
-// LOAD ONLY OWN ORDERS
+// ADD ITEM ROW
+function addItemRow() {
+    const container = document.getElementById("itemsContainer");
+
+    const row = document.createElement("div");
+    row.className = "item-row";
+
+    row.innerHTML = `
+        <input type="text" class="item-id"
+            placeholder="Item ID" required>
+
+        <input type="number" class="item-quantity"
+            placeholder="Quantity" min="1" value="1" required>
+
+        <button type="button" class="remove-item">Remove</button>
+    `;
+
+    container.appendChild(row);
+}
+
+// LOAD ONLY CURRENT USER ORDERS
 async function loadOrders() {
     const user = await getCurrentUser();
 
@@ -118,19 +167,22 @@ async function loadOrders() {
 
     if (error) {
         console.error(error);
-        alert("Could not load orders: " + error.message);
+        document.getElementById("listMessage").textContent =
+            "Could not load orders: " + error.message;
         return;
     }
 
     orders = data || [];
 
     renderOrders();
-    renderShipmentReport();
     updateDashboardCounts();
+    renderShipmentReport();
 }
 
 // CREATE ORDER
-async function placeOrder() {
+async function placeOrder(event) {
+    event.preventDefault();
+
     const user = await getCurrentUser();
 
     if (!user) {
@@ -138,57 +190,68 @@ async function placeOrder() {
         return;
     }
 
-    const customer = document.getElementById("customerName").value.trim();
     const orderId = Number(document.getElementById("orderId").value);
-    const itemId = document.getElementById("itemId").value.trim();
-    const quantity = Number(document.getElementById("quantity").value);
+    const customer = document.getElementById("customer").value.trim();
 
-    if (!customer || !Number.isSafeInteger(orderId) ||
-        orderId <= 0 || !itemId ||
-        !Number.isInteger(quantity) || quantity <= 0) {
+    const rows = document.querySelectorAll(
+        "#itemsContainer .item-row"
+    );
+
+    const items = [];
+
+    rows.forEach(row => {
+        const itemId = row.querySelector(".item-id")?.value.trim();
+        const quantity = Number(
+            row.querySelector(".item-quantity")?.value
+        );
+
+        if (itemId && Number.isInteger(quantity) && quantity > 0) {
+            items.push({
+                item_id: itemId,
+                quantity: quantity
+            });
+        }
+    });
+
+    if (!Number.isSafeInteger(orderId) || orderId <= 0 ||
+        !customer || items.length === 0) {
         alert("Please enter valid order information.");
         return;
     }
 
-    const orderData = {
-        order_id: orderId,
-        customer: customer,
-        items: [{
-            item_id: itemId,
-            qty: quantity
-        }],
-        status: "Pending",
-        user_id: user.id
-    };
-
     const { error } = await supabaseClient
         .from("orders")
-        .insert([orderData]);
+        .insert([{
+            order_id: orderId,
+            customer: customer,
+            items: items,
+            status: "Pending",
+            user_id: user.id
+        }]);
 
     if (error) {
-        console.error("Order creation error:", error);
+        console.error(error);
         alert("Order creation failed: " + error.message);
         return;
     }
 
     alert("Order created successfully!");
 
-    document.getElementById("customerName").value = "";
-    document.getElementById("orderId").value = "";
-    document.getElementById("itemId").value = "";
-    document.getElementById("quantity").value = "";
+    document.getElementById("orderForm").reset();
+
+    const container = document.getElementById("itemsContainer");
+    container.innerHTML = "";
+
+    addItemRow();
 
     await loadOrders();
 }
 
-// UPDATE STATUS
+// UPDATE ORDER STATUS
 async function updateStatus(orderId) {
     const user = await getCurrentUser();
 
-    if (!user) {
-        alert("Please login first.");
-        return;
-    }
+    if (!user) return;
 
     const order = orders.find(
         o => Number(o.order_id) === Number(orderId)
@@ -218,7 +281,7 @@ async function updateStatus(orderId) {
         .select();
 
     if (error) {
-        alert("Update failed: " + error.message);
+        alert("Status update failed: " + error.message);
         return;
     }
 
@@ -232,59 +295,55 @@ async function updateStatus(orderId) {
 
 // RENDER ORDERS
 function renderOrders() {
-    const container = document.getElementById("ordersList");
+    const body = document.getElementById("ordersBody");
 
-    if (!container) return;
+    if (!body) return;
 
-    container.innerHTML = "";
+    body.innerHTML = "";
 
-    const customerFilter =
+    const customerSearch =
         document.getElementById("searchCustomer")?.value
         .trim().toLowerCase() || "";
 
-    const statusFilter =
+    const statusSearch =
         document.getElementById("searchStatus")?.value || "";
 
-    const filteredOrders = orders.filter(order => {
+    const filtered = orders.filter(order => {
         const customerMatch =
             (order.customer || "").toLowerCase()
-            .includes(customerFilter);
+            .includes(customerSearch);
 
         const statusMatch =
-            !statusFilter || order.status === statusFilter;
+            !statusSearch || order.status === statusSearch;
 
         return customerMatch && statusMatch;
     });
 
-    if (filteredOrders.length === 0) {
-        container.textContent = "No orders found.";
+    const message = document.getElementById("listMessage");
+
+    if (filtered.length === 0) {
+        if (message) message.textContent = "No orders found.";
         return;
     }
 
-    filteredOrders.forEach(order => {
-        const div = document.createElement("div");
-        div.className = "order-card";
+    if (message) message.textContent = "";
 
-        const title = document.createElement("h3");
-        title.textContent = "Order #" + order.order_id;
+    filtered.forEach(order => {
+        const row = document.createElement("tr");
 
-        const customer = document.createElement("p");
-        customer.textContent = "Customer: " + order.customer;
+        const itemDetails = (order.items || []).map(item =>
+            `${item.item_id} (Qty: ${item.quantity})`
+        ).join(", ");
 
-        const status = document.createElement("p");
-        status.textContent = "Status: " + order.status;
+        row.innerHTML = `
+            <td>${escapeHTML(order.order_id)}</td>
+            <td>${escapeHTML(order.customer)}</td>
+            <td>${escapeHTML(itemDetails)}</td>
+            <td>${escapeHTML(order.status)}</td>
+            <td></td>
+        `;
 
-        div.append(title, customer);
-
-        (order.items || []).forEach(item => {
-            const itemText = document.createElement("p");
-            itemText.textContent =
-                "Item: " + item.item_id + " | Quantity: " + item.qty;
-
-            div.appendChild(itemText);
-        });
-
-        div.appendChild(status);
+        const actionCell = row.lastElementChild;
 
         if (order.status !== "Shipped") {
             const button = document.createElement("button");
@@ -294,52 +353,72 @@ function renderOrders() {
                 updateStatus(order.order_id);
             });
 
-            div.appendChild(button);
+            actionCell.appendChild(button);
+        } else {
+            actionCell.textContent = "Completed";
         }
 
-        container.appendChild(div);
+        body.appendChild(row);
     });
+}
+
+// SAFE HTML TEXT
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
 }
 
 // DASHBOARD COUNTS
 function updateDashboardCounts() {
+    const total = orders.length;
     const pending = orders.filter(o => o.status === "Pending").length;
     const packed = orders.filter(o => o.status === "Packed").length;
     const shipped = orders.filter(o => o.status === "Shipped").length;
 
-    if (document.getElementById("pendingCount"))
-        document.getElementById("pendingCount").textContent = pending;
+    document.getElementById("totalCount").textContent = total;
+    document.getElementById("pendingCount").textContent = pending;
+    document.getElementById("packedCount").textContent = packed;
+    document.getElementById("shippedCount").textContent = shipped;
+}
 
-    if (document.getElementById("packedCount"))
-        document.getElementById("packedCount").textContent = packed;
+// FIND NOW
+function findNow() {
+    renderOrders();
+}
 
-    if (document.getElementById("shippedCount"))
-        document.getElementById("shippedCount").textContent = shipped;
+// CLEAR FILTERS
+function clearSearch() {
+    document.getElementById("searchCustomer").value = "";
+    document.getElementById("searchStatus").value = "";
 
-    if (document.getElementById("totalCount"))
-        document.getElementById("totalCount").textContent = orders.length;
+    renderOrders();
 }
 
 // SHIPMENT REPORT
 function renderShipmentReport() {
-    const container = document.getElementById("shipmentReportBody");
+    const body = document.getElementById("shipmentReportBody");
+    if (!body) return;
 
-    if (!container) return;
+    body.innerHTML = "";
 
-    container.innerHTML = "";
+    const shipped = orders.filter(o => o.status === "Shipped");
 
-    const shippedOrders = orders.filter(
-        order => order.status === "Shipped"
-    );
+    const count = document.getElementById("shipmentCount");
+    if (count) count.textContent = shipped.length;
 
-    if (shippedOrders.length === 0) {
-        container.textContent = "No shipped orders found.";
+    if (shipped.length === 0) {
+        body.textContent = "No shipped orders found.";
         return;
     }
 
-    shippedOrders.forEach(order => {
-        const div = document.createElement("div");
-        div.className = "shipment-card";
+    shipped.forEach(order => {
+        const card = document.createElement("div");
+        card.className = "shipment-card";
 
         const title = document.createElement("h3");
         title.textContent = "Order #" + order.order_id;
@@ -347,108 +426,103 @@ function renderShipmentReport() {
         const customer = document.createElement("p");
         customer.textContent = "Customer: " + order.customer;
 
-        const status = document.createElement("p");
-        status.textContent = "Status: Shipped";
-
-        div.append(title, customer, status);
+        card.append(title, customer);
 
         (order.items || []).forEach(item => {
-            const itemText = document.createElement("p");
-            itemText.textContent =
-                "Item: " + item.item_id + " | Quantity: " + item.qty;
-
-            div.appendChild(itemText);
+            const line = document.createElement("p");
+            line.textContent =
+                `Item: ${item.item_id} | Quantity: ${item.quantity}`;
+            card.appendChild(line);
         });
 
-        container.appendChild(div);
+        const status = document.createElement("p");
+        status.textContent = "Status: Shipped";
+        card.appendChild(status);
+
+        body.appendChild(card);
     });
 }
 
-// SEARCH
-function findNow() {
-    renderOrders();
+// REFRESH
+async function refreshOrders() {
+    await loadOrders();
 }
 
-// CLEAR SEARCH
-function clearSearch() {
-    if (document.getElementById("searchCustomer"))
-        document.getElementById("searchCustomer").value = "";
+// INITIALIZE
+async function init() {
+    if (!window.SUPABASE_URL ||
+        !window.SUPABASE_ANON_KEY ||
+        !window.supabase) {
+        alert("Supabase configuration is missing.");
+        return;
+    }
 
-    if (document.getElementById("searchStatus"))
-        document.getElementById("searchStatus").value = "";
+    // LOGIN FORM
+    document.getElementById("authForm")
+        ?.addEventListener("submit", login);
 
-    renderOrders();
-}
+    // SIGNUP
+    document.getElementById("openSignupBtn")
+        ?.addEventListener("click", openSignup);
 
-// SHOW DASHBOARD
-function showDashboard() {
-    if (document.getElementById("loginSection"))
-        document.getElementById("loginSection").style.display = "none";
+    document.getElementById("signupForm")
+        ?.addEventListener("submit", signup);
 
-    if (document.getElementById("dashboardSection"))
-        document.getElementById("dashboardSection").style.display = "block";
-}
+    document.getElementById("closeSignupBtn")
+        ?.addEventListener("click", closeSignup);
 
-// SHOW LOGIN
-function showLogin() {
-    if (document.getElementById("loginSection"))
-        document.getElementById("loginSection").style.display = "block";
-
-    if (document.getElementById("dashboardSection"))
-        document.getElementById("dashboardSection").style.display = "none";
-}
-
-// EVENT LISTENERS
-function setupEvents() {
-    document.getElementById("loginBtn")
-        ?.addEventListener("click", login);
-
-    document.getElementById("signupBtn")
-        ?.addEventListener("click", signup);
-
+    // LOGOUT
     document.getElementById("logoutBtn")
         ?.addEventListener("click", logout);
 
-    document.getElementById("placeOrderBtn")
-        ?.addEventListener("click", placeOrder);
+    // ORDER FORM
+    document.getElementById("orderForm")
+        ?.addEventListener("submit", placeOrder);
 
+    document.getElementById("addItemBtn")
+        ?.addEventListener("click", addItemRow);
+
+    document.getElementById("itemsContainer")
+        ?.addEventListener("click", event => {
+            if (event.target.classList.contains("remove-item")) {
+                event.target.closest(".item-row")?.remove();
+            }
+        });
+
+    // SEARCH
     document.getElementById("findNowBtn")
         ?.addEventListener("click", findNow);
 
     document.getElementById("clearSearchBtn")
         ?.addEventListener("click", clearSearch);
 
-    document.getElementById("shipmentReportBtn")
+    // SHIPMENT REPORT
+    document.getElementById("shipmentBtn")
         ?.addEventListener("click", () => {
             renderShipmentReport();
-
-            const panel = document.getElementById("shipmentReportPanel");
-
-            if (panel) {
-                panel.style.display = "block";
-                panel.scrollIntoView({ behavior: "smooth" });
-            }
+            document.getElementById("shipmentReportPanel").style.display = "block";
         });
-}
 
-// INITIALIZE
-async function init() {
-    if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) {
-        alert("Supabase configuration is missing.");
-        return;
-    }
+    document.getElementById("closeReportBtn")
+        ?.addEventListener("click", () => {
+            document.getElementById("shipmentReportPanel").style.display = "none";
+        });
 
-    setupEvents();
+    // REFRESH
+    document.getElementById("refreshBtn")
+        ?.addEventListener("click", refreshOrders);
 
+    // INITIAL SESSION
     const user = await getCurrentUser();
 
     if (user) {
-        await loadOrders();
         showDashboard();
+        await loadOrders();
     } else {
         showLogin();
     }
 
+    // AUTH STATE
     supabaseClient.auth.onAuthStateChange((event) => {
         if (event === "SIGNED_OUT") {
             currentUser = null;
