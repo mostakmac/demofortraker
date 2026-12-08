@@ -1019,3 +1019,19 @@ footer {
     padding: 25px 20px;
   }
 }
+/* LOGIN VISIBILITY FIX */
+#authPanel {
+    display: grid !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+#authPanel.hidden {
+    display: grid !important;
+}
+
+#authPanel .welcome-copy,
+#authPanel .auth-card {
+    visibility: visible !important;
+    opacity: 1 !important;
+}
