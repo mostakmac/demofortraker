@@ -1,75 +1,450 @@
+
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Warehouse Order Fulfillment Tracker</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
+
   <header class="topbar">
-    <div><div class="eyebrow">WAREHOUSE MANAGEMENT</div><h1>Order Fulfillment Tracker</h1></div>
-    <div id="sessionArea" class="session-area"><span id="userLabel">Not signed in</span><button id="logoutBtn" class="secondary hidden">Sign out</button></div>
+    <a class="brand" href="#">
+      <span class="brand-mark">📦</span>
+      <span>
+        <strong>WareFlow</strong>
+        <small>ORDER MANAGEMENT</small>
+      </span>
+    </a>
+
+    <div class="topbar-right">
+      <span class="live-pill"><i></i> System online</span>
+      <span id="userLabel" class="user-label hidden"></span>
+      <button id="logoutBtn" class="button button-light hidden" type="button">Sign out</button>
+    </div>
   </header>
 
   <main class="container">
-    <section id="authPanel" class="panel auth-panel">
-      <div><h2>Sign in to your workspace</h2><p class="muted">Create an account or sign in to access the shared online order database.</p></div>
-      <form id="authForm" class="auth-form">
-        <label>Email<input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
-        <label>Password<input id="password" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters"></label>
-        <div class="actions"><button type="submit">Sign in</button><button type="button" id="signupBtn" class="secondary">Create account</button></div>
-      </form>
-      <p id="authMessage" class="message" aria-live="polite"></p>
+
+    <!-- LOGIN SECTION -->
+    <section id="authPanel" class="auth-layout">
+
+      <div class="welcome-copy">
+        <span class="eyebrow">SMART WAREHOUSE WORKSPACE</span>
+
+        <h1>
+          Every order.<br>
+          <span>Under control.</span>
+        </h1>
+
+        <p>
+          Track orders from pending to packed to shipped
+          — all in one simple workspace.
+        </p>
+
+        <div class="welcome-points">
+          <div><span class="point-icon">✓</span> Live order tracking</div>
+          <div><span class="point-icon">✓</span> Clear shipment reports</div>
+          <div><span class="point-icon">✓</span> Secure account access</div>
+        </div>
+
+        <div class="welcome-art">
+          <div class="art-card art-card-back">
+            📋 <span>Order details</span>
+          </div>
+
+          <div class="art-card art-card-front">
+            <span class="art-box">📦</span>
+            <div>
+              <strong>Order ready!</strong>
+              <small>Moving to shipment</small>
+            </div>
+            <span class="art-check">✓</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-card-icon">👋</div>
+
+        <span class="eyebrow">WELCOME BACK</span>
+        <h2>Login to your account</h2>
+        <p class="muted">Enter your details to open your workspace.</p>
+
+        <form id="authForm" class="auth-form">
+
+          <label>
+            Email address
+            <span class="input-wrap">
+              <span class="input-icon">👤</span>
+              <input id="email" type="email" autocomplete="email"
+                required placeholder="you@example.com">
+            </span>
+          </label>
+
+          <label>
+            Password
+            <span class="input-wrap">
+              <span class="input-icon">🔒</span>
+              <input id="password" type="password"
+                autocomplete="current-password"
+                minlength="6" required placeholder="Enter your password">
+            </span>
+          </label>
+
+          <button type="submit" class="button button-primary button-wide">
+            Login <span>→</span>
+          </button>
+
+        </form>
+
+        <div class="auth-divider"><span>NEW HERE?</span></div>
+
+        <button type="button" id="openSignupBtn"
+          class="button button-outline button-wide">
+          Create an account
+        </button>
+
+        <p id="authMessage" class="message" aria-live="polite"></p>
+
+        <p class="auth-footnote">
+          Your warehouse workspace, organized in one place.
+        </p>
+      </div>
     </section>
 
+
+    <!-- DASHBOARD SECTION -->
     <section id="appPanel" class="hidden">
+
+      <div class="dashboard-heading">
+        <div>
+          <span class="eyebrow">WORKSPACE OVERVIEW</span>
+          <h1>Order Dashboard</h1>
+          <p class="muted">Manage orders and keep every shipment moving.</p>
+        </div>
+
+        <div class="dashboard-date">
+          <span>📊</span>
+          <div>
+            <strong>Live overview</strong>
+            <small>Connected to online database</small>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- STATISTICS -->
       <section class="stats">
-        <article class="stat"><span>Total Orders</span><strong id="totalCount">0</strong></article>
-        <article class="stat pending"><span>Pending</span><strong id="pendingCount">0</strong></article>
-        <article class="stat packed"><span>Packed</span><strong id="packedCount">0</strong></article>
-        <article class="stat shipped"><span>Shipped</span><strong id="shippedCount">0</strong></article>
+
+        <article class="stat stat-total">
+          <div class="stat-top">
+            <span>Total Orders</span>
+            <span class="stat-icon">🧾</span>
+          </div>
+          <strong id="totalCount">0</strong>
+          <small>All registered orders</small>
+        </article>
+
+        <article class="stat stat-pending">
+          <div class="stat-top">
+            <span>Pending</span>
+            <span class="stat-icon">⏳</span>
+          </div>
+          <strong id="pendingCount">0</strong>
+          <small>Waiting to be packed</small>
+        </article>
+
+        <article class="stat stat-packed">
+          <div class="stat-top">
+            <span>Packed</span>
+            <span class="stat-icon">📦</span>
+          </div>
+          <strong id="packedCount">0</strong>
+          <small>Ready for shipment</small>
+        </article>
+
+        <article class="stat stat-shipped">
+          <div class="stat-top">
+            <span>Shipped</span>
+            <span class="stat-icon">🚚</span>
+          </div>
+          <strong id="shippedCount">0</strong>
+          <small>Successfully shipped</small>
+        </article>
+
       </section>
 
-      <div class="grid">
+
+      <div class="dashboard-grid">
+
+        <!-- PLACE ORDER -->
         <section class="panel">
-          <div class="section-heading"><div><h2>Place New Order</h2><p class="muted">Add a customer order and its items.</p></div></div>
-          <form id="orderForm">
-            <div class="form-grid">
-              <label>Order ID<input id="orderId" type="number" min="1" step="1" required></label>
-              <label>Customer name<input id="customer" maxlength="49" required placeholder="e.g. Rahim"></label>
+
+          <div class="panel-heading">
+            <div>
+              <span class="panel-kicker">NEW ENTRY</span>
+              <h2>Place New Order</h2>
+              <p class="muted">Add customer details and items.</p>
             </div>
-            <div class="section-heading items-heading"><h3>Items</h3><button type="button" id="addItemBtn" class="secondary small">+ Add item</button></div>
+            <span class="heading-icon purple">＋</span>
+          </div>
+
+          <form id="orderForm">
+
+            <div class="form-grid">
+              <label>
+                Order ID
+                <input id="orderId" type="number" min="1"
+                  step="1" required placeholder="e.g. 1001">
+              </label>
+
+              <label>
+                Customer name
+                <input id="customer" maxlength="49"
+                  required placeholder="Customer name">
+              </label>
+            </div>
+
+            <div class="items-heading">
+              <h3>Order items</h3>
+              <button type="button" id="addItemBtn"
+                class="button button-soft button-small">
+                ＋ Add item
+              </button>
+            </div>
+
             <div id="itemsContainer"></div>
-            <button type="submit">Place Order</button>
+
+            <button type="submit" class="button button-primary">
+              Place Order <span>→</span>
+            </button>
+
             <p id="orderMessage" class="message" aria-live="polite"></p>
+
           </form>
         </section>
 
+
+        <!-- SEARCH AND REPORT -->
         <section class="panel">
-          <div class="section-heading"><div><h2>Find Orders</h2><p class="muted">Search by customer or filter by status.</p></div></div>
-          <div class="search-controls">
-            <label>Customer name<input id="searchCustomer" placeholder="Search customer"></label>
-            <label>Status<select id="searchStatus"><option value="">All statuses</option><option>Pending</option><option>Packed</option><option>Shipped</option></select></label>
+
+          <div class="panel-heading">
+            <div>
+              <span class="panel-kicker">QUICK SEARCH</span>
+              <h2>Find Orders</h2>
+              <p class="muted">Search by customer or order status.</p>
+            </div>
+            <span class="heading-icon blue">⌕</span>
           </div>
-          <button id="clearSearchBtn" class="secondary">Clear filters</button>
-          <div class="section-heading report-heading"><h2>Shipment Report</h2><button id="shipmentBtn" class="secondary small">Show shipped</button></div>
-          <p class="muted small-text">Shows all orders currently marked as Shipped, matching the original C project.</p>
+
+          <div class="search-controls">
+
+            <label>
+              Customer name
+              <input id="searchCustomer" placeholder="Search customer">
+            </label>
+
+            <label>
+              Order status
+              <select id="searchStatus">
+                <option value="">All statuses</option>
+                <option>Pending</option>
+                <option>Packed</option>
+                <option>Shipped</option>
+              </select>
+            </label>
+
+          </div>
+
+          <div class="button-row">
+            <button type="button" id="findNowBtn"
+              class="button button-primary">
+              Find Now
+            </button>
+
+            <button type="button" id="clearSearchBtn"
+              class="button button-light">
+              Clear filters
+            </button>
+          </div>
+
+          <div class="report-callout">
+            <div class="report-symbol">🚚</div>
+
+            <div class="report-copy">
+              <strong>Shipment Report</strong>
+              <small>View every order marked as shipped.</small>
+            </div>
+
+            <button type="button" id="shipmentBtn"
+              class="button button-dark button-small">
+              Show report
+            </button>
+          </div>
+
         </section>
       </div>
 
+
+      <!-- ALL ORDERS -->
       <section class="panel orders-panel">
-        <div class="section-heading"><div><h2>All Orders</h2><p class="muted">Order records stored in the online database.</p></div><button id="refreshBtn" class="secondary">Refresh</button></div>
-        <div class="table-wrap">
-          <table><thead><tr><th>Order ID</th><th>Customer</th><th>Items</th><th>Status</th><th>Next action</th></tr></thead><tbody id="ordersBody"><tr><td colspan="5" class="empty">No orders yet.</td></tr></tbody></table>
+
+        <div class="panel-heading panel-heading-row">
+          <div>
+            <span class="panel-kicker">DATABASE RECORDS</span>
+            <h2>All Orders</h2>
+            <p class="muted">Orders saved in your online database.</p>
+          </div>
+
+          <button type="button" id="refreshBtn"
+            class="button button-light">
+            ↻ Refresh
+          </button>
         </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ORDER ID</th>
+                <th>CUSTOMER</th>
+                <th>ITEMS</th>
+                <th>STATUS</th>
+                <th>NEXT ACTION</th>
+              </tr>
+            </thead>
+
+            <tbody id="ordersBody">
+              <tr>
+                <td colspan="5" class="empty">No orders yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
         <p id="listMessage" class="message" aria-live="polite"></p>
+
       </section>
+
+
+      <!-- SHIPMENT REPORT -->
+      <section id="shipmentReportPanel"
+        class="panel orders-panel report-panel hidden">
+
+        <div class="panel-heading panel-heading-row">
+          <div>
+            <span class="panel-kicker">DISPATCH SUMMARY</span>
+            <h2>Shipment Report</h2>
+            <p class="muted">All orders currently marked as shipped.</p>
+          </div>
+
+          <button type="button" id="closeReportBtn"
+            class="button button-light">
+            Close report ✕
+          </button>
+        </div>
+
+        <p id="shipmentCount" class="report-total"></p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ORDER ID</th>
+                <th>CUSTOMER</th>
+                <th>ITEM ID</th>
+                <th>QUANTITY</th>
+                <th>STATUS</th>
+              </tr>
+            </thead>
+
+            <tbody id="shipmentReportBody">
+              <tr>
+                <td colspan="5" class="empty">No shipped orders yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </section>
+
     </section>
-    <footer>Warehouse Order Fulfillment Tracker · Student demo project</footer>
+
+    <footer>
+      WareFlow · Warehouse Order Fulfillment Tracker · Student demo project
+    </footer>
+
   </main>
+
+
+  <!-- CREATE ACCOUNT POPUP -->
+  <div id="signupModal" class="modal hidden"
+    role="dialog" aria-modal="true" aria-labelledby="signupTitle">
+
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+
+    <div class="modal-card">
+
+      <button type="button" id="closeSignupBtn"
+        class="modal-close" aria-label="Close">✕</button>
+
+      <div class="auth-card-icon">✨</div>
+
+      <span class="eyebrow">GET STARTED</span>
+      <h2 id="signupTitle">Create your account</h2>
+      <p class="muted">Set up your login details to continue.</p>
+
+      <form id="signupForm" class="auth-form">
+
+        <label>
+          Email address
+          <span class="input-wrap">
+            <span class="input-icon">👤</span>
+            <input id="signupEmail" type="email"
+              autocomplete="email" required placeholder="you@example.com">
+          </span>
+        </label>
+
+        <label>
+          Password
+          <span class="input-wrap">
+            <span class="input-icon">🔒</span>
+            <input id="signupPassword" type="password"
+              minlength="6" required placeholder="At least 6 characters">
+          </span>
+        </label>
+
+        <label>
+          Confirm password
+          <span class="input-wrap">
+            <span class="input-icon">🔐</span>
+            <input id="confirmPassword" type="password"
+              minlength="6" required placeholder="Enter password again">
+          </span>
+        </label>
+
+        <button type="submit" class="button button-primary button-wide">
+          Create account <span>→</span>
+        </button>
+
+      </form>
+
+      <p id="signupMessage" class="message" aria-live="polite"></p>
+
+    </div>
+  </div>
+
+
   <script src="config.js"></script>
   <script src="app.js"></script>
+
 </body>
 </html>
