@@ -38,21 +38,23 @@ function escapeHTML(value) {
 // ==============================
 
 function showLogin() {
-    el("authPanel").classList.remove("hidden");
-    el("appPanel").classList.add("hidden");
+    el("authPanel").hidden = false;
+    el("appPanel").hidden = true;
 
-    el("logoutBtn").classList.add("hidden");
-    el("userLabel").classList.add("hidden");
+    el("logoutBtn").hidden = true;
+    el("userLabel").hidden = true;
+
+    el("shipmentReportPanel").hidden = true;
 
     window.scrollTo(0, 0);
 }
 
 function showDashboard() {
-    el("authPanel").classList.add("hidden");
-    el("appPanel").classList.remove("hidden");
+    el("authPanel").hidden = true;
+    el("appPanel").hidden = false;
 
-    el("logoutBtn").classList.remove("hidden");
-    el("userLabel").classList.remove("hidden");
+    el("logoutBtn").hidden = false;
+    el("userLabel").hidden = false;
 
     el("userLabel").textContent = currentUser?.email || "";
 
@@ -90,24 +92,22 @@ async function login(event) {
         return;
     }
 
-    const button = el("authForm").querySelector(
-        'button[type="submit"]'
-    );
-
+    const button = el("authForm").querySelector('button[type="submit"]');
     button.disabled = true;
+
     showMessage("authMessage", "Logging in...");
 
     try {
-        const { error } = await supabaseClient.auth.signInWithPassword({
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
             email,
             password
         });
 
         if (error) throw error;
 
-        const user = await getCurrentUser();
+        currentUser = data.user;
 
-        if (!user) {
+        if (!currentUser) {
             throw new Error("Could not verify your account.");
         }
 
@@ -130,12 +130,12 @@ async function login(event) {
 // ==============================
 
 function openSignup() {
-    el("signupModal").classList.remove("hidden");
+    el("signupModal").hidden = false;
     showMessage("signupMessage", "");
 }
 
 function closeSignup() {
-    el("signupModal").classList.add("hidden");
+    el("signupModal").hidden = true;
 }
 
 async function signup(event) {
@@ -146,28 +146,18 @@ async function signup(event) {
     const confirmPassword = el("confirmPassword").value;
 
     if (password.length < 6) {
-        showMessage(
-            "signupMessage",
-            "Password must be at least 6 characters.",
-            true
-        );
+        showMessage("signupMessage", "Password must be at least 6 characters.", true);
         return;
     }
 
     if (password !== confirmPassword) {
-        showMessage(
-            "signupMessage",
-            "Passwords do not match.",
-            true
-        );
+        showMessage("signupMessage", "Passwords do not match.", true);
         return;
     }
 
-    const button = el("signupForm").querySelector(
-        'button[type="submit"]'
-    );
-
+    const button = el("signupForm").querySelector('button[type="submit"]');
     button.disabled = true;
+
     showMessage("signupMessage", "Creating account...");
 
     try {
@@ -225,6 +215,7 @@ async function logout() {
         '<tr><td colspan="5" class="empty">No shipped orders yet.</td></tr>';
 
     updateDashboardCounts();
+    closeSignup();
     showLogin();
 }
 
@@ -262,7 +253,7 @@ function addItemRow() {
 }
 
 // ==============================
-// LOAD ONLY LOGGED-IN USER ORDERS
+// LOAD USER ORDERS
 // ==============================
 
 async function loadOrders() {
@@ -317,29 +308,15 @@ async function placeOrder(event) {
     const orderId = Number(el("orderId").value);
     const customer = el("customer").value.trim();
 
-    const rows = document.querySelectorAll(
-        "#itemsContainer .item-row"
-    );
-
+    const rows = document.querySelectorAll("#itemsContainer .item-row");
     const items = [];
 
     for (const row of rows) {
         const itemId = row.querySelector(".item-id").value.trim();
+        const quantity = Number(row.querySelector(".item-quantity").value);
 
-        const quantity = Number(
-            row.querySelector(".item-quantity").value
-        );
-
-        if (
-            !itemId ||
-            !Number.isInteger(quantity) ||
-            quantity <= 0
-        ) {
-            showMessage(
-                "orderMessage",
-                "Enter a valid item ID and quantity.",
-                true
-            );
+        if (!itemId || !Number.isInteger(quantity) || quantity <= 0) {
+            showMessage("orderMessage", "Enter a valid item ID and quantity.", true);
             return;
         }
 
@@ -355,19 +332,13 @@ async function placeOrder(event) {
         !customer ||
         items.length === 0
     ) {
-        showMessage(
-            "orderMessage",
-            "Please complete all order information.",
-            true
-        );
+        showMessage("orderMessage", "Please complete all order information.", true);
         return;
     }
 
-    const button = el("orderForm").querySelector(
-        'button[type="submit"]'
-    );
-
+    const button = el("orderForm").querySelector('button[type="submit"]');
     button.disabled = true;
+
     showMessage("orderMessage", "Saving order...");
 
     try {
@@ -385,13 +356,9 @@ async function placeOrder(event) {
 
         el("orderForm").reset();
         el("itemsContainer").innerHTML = "";
-
         addItemRow();
 
-        showMessage(
-            "orderMessage",
-            "Order created successfully!"
-        );
+        showMessage("orderMessage", "Order created successfully!");
 
         await loadOrders();
 
@@ -411,7 +378,6 @@ async function placeOrder(event) {
 
 // ==============================
 // UPDATE ORDER STATUS
-// Pending -> Packed -> Shipped
 // ==============================
 
 async function updateStatus(orderId) {
@@ -435,10 +401,8 @@ async function updateStatus(orderId) {
 
     if (order.status === "Pending") {
         nextStatus = "Packed";
-
     } else if (order.status === "Packed") {
         nextStatus = "Shipped";
-
     } else {
         alert("Order is already shipped.");
         return;
@@ -471,9 +435,7 @@ async function updateStatus(orderId) {
 function renderOrders() {
     const body = el("ordersBody");
 
-    const customerSearch = el("searchCustomer")
-        .value.trim().toLowerCase();
-
+    const customerSearch = el("searchCustomer").value.trim().toLowerCase();
     const statusSearch = el("searchStatus").value;
 
     const filtered = orders.filter(order => {
@@ -481,8 +443,7 @@ function renderOrders() {
             .toLowerCase()
             .includes(customerSearch);
 
-        const statusMatch =
-            !statusSearch || order.status === statusSearch;
+        const statusMatch = !statusSearch || order.status === statusSearch;
 
         return customerMatch && statusMatch;
     });
@@ -492,7 +453,6 @@ function renderOrders() {
     if (filtered.length === 0) {
         body.innerHTML =
             '<tr><td colspan="5" class="empty">No orders found.</td></tr>';
-
         return;
     }
 
@@ -522,10 +482,8 @@ function renderOrders() {
 
         if (order.status === "Pending") {
             button.textContent = "Mark Packed";
-
         } else if (order.status === "Packed") {
             button.textContent = "Mark Shipped";
-
         } else {
             button.textContent = "Completed";
             button.disabled = true;
@@ -570,7 +528,6 @@ function findNow() {
 function clearSearch() {
     el("searchCustomer").value = "";
     el("searchStatus").value = "";
-
     renderOrders();
 }
 
@@ -581,9 +538,7 @@ function clearSearch() {
 function renderShipmentReport() {
     const body = el("shipmentReportBody");
 
-    const shipped = orders.filter(
-        order => order.status === "Shipped"
-    );
+    const shipped = orders.filter(order => order.status === "Shipped");
 
     el("shipmentCount").textContent =
         "Total shipped orders: " + shipped.length;
@@ -593,7 +548,6 @@ function renderShipmentReport() {
     if (shipped.length === 0) {
         body.innerHTML =
             '<tr><td colspan="5" class="empty">No shipped orders yet.</td></tr>';
-
         return;
     }
 
@@ -606,9 +560,7 @@ function renderShipmentReport() {
                 <td>${escapeHTML(order.customer)}</td>
                 <td>${escapeHTML(item.item_id)}</td>
                 <td>${escapeHTML(item.quantity)}</td>
-                <td>
-                    <span class="status status-Shipped">Shipped</span>
-                </td>
+                <td><span class="status status-Shipped">Shipped</span></td>
             `;
 
             body.appendChild(row);
@@ -629,6 +581,10 @@ async function refreshOrders() {
 // ==============================
 
 async function init() {
+    // Hide panels while checking the login session.
+    el("authPanel").hidden = true;
+    el("appPanel").hidden = true;
+
     if (
         !window.supabase ||
         !window.SUPABASE_URL ||
@@ -637,10 +593,6 @@ async function init() {
         alert("Supabase configuration is missing. Check config.js.");
         return;
     }
-
-    // Hide both panels before checking login session
-    el("authPanel").classList.add("hidden");
-    el("appPanel").classList.add("hidden");
 
     // Login
     el("authForm").addEventListener("submit", login);
@@ -661,9 +613,7 @@ async function init() {
     // Remove item
     el("itemsContainer").addEventListener("click", event => {
         if (event.target.classList.contains("remove-btn")) {
-            const rows = document.querySelectorAll(
-                "#itemsContainer .item-row"
-            );
+            const rows = document.querySelectorAll("#itemsContainer .item-row");
 
             if (rows.length > 1) {
                 event.target.closest(".item-row").remove();
@@ -681,7 +631,7 @@ async function init() {
     el("shipmentBtn").addEventListener("click", () => {
         renderShipmentReport();
 
-        el("shipmentReportPanel").classList.remove("hidden");
+        el("shipmentReportPanel").hidden = false;
 
         el("shipmentReportPanel").scrollIntoView({
             behavior: "smooth"
@@ -689,7 +639,7 @@ async function init() {
     });
 
     el("closeReportBtn").addEventListener("click", () => {
-        el("shipmentReportPanel").classList.add("hidden");
+        el("shipmentReportPanel").hidden = true;
     });
 
     // Refresh
@@ -699,12 +649,17 @@ async function init() {
     addItemRow();
 
     // Restore login session
-    const user = await getCurrentUser();
+    try {
+        const user = await getCurrentUser();
 
-    if (user) {
-        showDashboard();
-        await loadOrders();
-    } else {
+        if (user) {
+            showDashboard();
+            await loadOrders();
+        } else {
+            showLogin();
+        }
+    } catch (error) {
+        console.error("Initialization error:", error);
         showLogin();
     }
 }
