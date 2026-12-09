@@ -1044,3 +1044,16 @@ footer {
     width: 100%;
     min-height: 100vh;
 }
+
+/* ==============================
+   LOGIN / DASHBOARD VISIBILITY
+============================== */
+
+.hidden {
+    display: none !important;
+}
+
+#authPanel,
+#appPanel {
+    width: 100%;
+}
