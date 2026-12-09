@@ -43,6 +43,8 @@ function showLogin() {
 
     el("logoutBtn").classList.add("hidden");
     el("userLabel").classList.add("hidden");
+
+    window.scrollTo(0, 0);
 }
 
 function showDashboard() {
@@ -53,6 +55,8 @@ function showDashboard() {
     el("userLabel").classList.remove("hidden");
 
     el("userLabel").textContent = currentUser?.email || "";
+
+    window.scrollTo(0, 0);
 }
 
 // ==============================
@@ -633,6 +637,10 @@ async function init() {
         alert("Supabase configuration is missing. Check config.js.");
         return;
     }
+
+    // Hide both panels before checking login session
+    el("authPanel").classList.add("hidden");
+    el("appPanel").classList.add("hidden");
 
     // Login
     el("authForm").addEventListener("submit", login);
