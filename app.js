@@ -1,4 +1,11 @@
 
+// Detect a password-recovery link (Supabase puts tokens in the URL hash).
+const initialHash = window.location.hash || "";
+let recoveryMode = initialHash.includes("type=recovery");
+const recoveryLinkError = initialHash.includes("error_code=")
+    ? "This reset link is invalid or has expired. Please request a new one."
+    : "";
+
 const supabaseClient = window.supabase.createClient(
     window.SUPABASE_URL,
     window.SUPABASE_ANON_KEY
@@ -118,7 +125,7 @@ async function login(event) {
 
     } catch (error) {
         console.error("Login error:", error);
-        showMessage("authMessage", error.message, true);
+        showMessage("authMessage", friendlyAuthError(error), true);
 
     } finally {
         button.disabled = false;
@@ -145,8 +152,8 @@ async function signup(event) {
     const password = el("signupPassword").value;
     const confirmPassword = el("confirmPassword").value;
 
-    if (password.length < 6) {
-        showMessage("signupMessage", "Password must be at least 6 characters.", true);
+    if (password.length < 8) {
+        showMessage("signupMessage", "Password must be at least 8 characters.", true);
         return;
     }
 
@@ -187,6 +194,169 @@ async function signup(event) {
     } catch (error) {
         console.error("Signup error:", error);
         showMessage("signupMessage", error.message, true);
+
+    } finally {
+        button.disabled = false;
+    }
+}
+
+// ==============================
+// FORGOT / RESET PASSWORD
+// ==============================
+
+let resetCooldownTimer = null;
+
+function friendlyAuthError(error) {
+    const message = String(error?.message || "");
+
+    if (/invalid login credentials/i.test(message)) {
+        return "Incorrect email or password.";
+    }
+    if (/email not confirmed/i.test(message)) {
+        return "Please confirm your email before logging in.";
+    }
+    if (/rate limit|too many/i.test(message)) {
+        return "Too many attempts. Please wait a little and try again.";
+    }
+    return message || "Something went wrong. Please try again.";
+}
+
+function openForgot() {
+    el("forgotEmail").value = el("email").value.trim();
+    showMessage("forgotMessage", "");
+    el("forgotModal").hidden = false;
+    el("forgotEmail").focus();
+}
+
+function closeForgot() {
+    el("forgotModal").hidden = true;
+}
+
+async function sendResetLink(event) {
+    event.preventDefault();
+
+    const email = el("forgotEmail").value.trim();
+
+    if (!email) {
+        showMessage("forgotMessage", "Enter your email address.", true);
+        return;
+    }
+
+    const button = el("forgotForm").querySelector('button[type="submit"]');
+    button.disabled = true;
+
+    showMessage("forgotMessage", "Sending...");
+
+    try {
+        const redirectTo = window.location.origin + window.location.pathname;
+
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+            redirectTo
+        });
+
+        // Only report rate-limit problems. For everything else show the same
+        // message, so nobody can use this form to find out which emails exist.
+        if (error && /rate limit|too many/i.test(String(error.message))) {
+            throw error;
+        }
+
+        if (error) {
+            console.error("Reset email error:", error);
+        }
+
+        showMessage(
+            "forgotMessage",
+            "If an account exists for that email, a reset link is on its way. Check your inbox and spam folder."
+        );
+
+        startResetCooldown(button, 60);
+
+    } catch (error) {
+        console.error("Reset email error:", error);
+        showMessage("forgotMessage", friendlyAuthError(error), true);
+        button.disabled = false;
+    }
+}
+
+function startResetCooldown(button, seconds) {
+    clearInterval(resetCooldownTimer);
+
+    const label = 'Send reset link <span>→</span>';
+    let remaining = seconds;
+
+    button.disabled = true;
+    button.textContent = "Resend in " + remaining + "s";
+
+    resetCooldownTimer = setInterval(() => {
+        remaining -= 1;
+
+        if (remaining <= 0) {
+            clearInterval(resetCooldownTimer);
+            button.disabled = false;
+            button.innerHTML = label;
+            return;
+        }
+
+        button.textContent = "Resend in " + remaining + "s";
+    }, 1000);
+}
+
+function showResetModal() {
+    el("authPanel").hidden = true;
+    el("appPanel").hidden = true;
+    closeForgot();
+    closeSignup();
+    showMessage("resetMessage", "");
+    el("resetModal").hidden = false;
+    el("newPassword").focus();
+}
+
+async function updatePassword(event) {
+    event.preventDefault();
+
+    const password = el("newPassword").value;
+    const confirm = el("confirmNewPassword").value;
+
+    if (password.length < 8) {
+        showMessage("resetMessage", "Password must be at least 8 characters.", true);
+        return;
+    }
+
+    if (password !== confirm) {
+        showMessage("resetMessage", "Passwords do not match.", true);
+        return;
+    }
+
+    const button = el("resetForm").querySelector('button[type="submit"]');
+    button.disabled = true;
+
+    showMessage("resetMessage", "Updating password...");
+
+    try {
+        const { error } = await supabaseClient.auth.updateUser({ password });
+
+        if (error) throw error;
+
+        // Sign out of the temporary recovery session so the user logs in
+        // again with the new password.
+        await supabaseClient.auth.signOut();
+
+        recoveryMode = false;
+        currentUser = null;
+        orders = [];
+
+        el("resetForm").reset();
+        el("resetModal").hidden = true;
+
+        // Remove the leftover tokens from the address bar.
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+
+        showLogin();
+        showMessage("authMessage", "Password updated. Please log in with your new password.");
+
+    } catch (error) {
+        console.error("Update password error:", error);
+        showMessage("resetMessage", friendlyAuthError(error), true);
 
     } finally {
         button.disabled = false;
@@ -365,9 +535,13 @@ async function placeOrder(event) {
     } catch (error) {
         console.error("Order creation error:", error);
 
+        const duplicate = error.code === "23505" || /duplicate key/i.test(error.message || "");
+
         showMessage(
             "orderMessage",
-            "Order creation failed: " + error.message,
+            duplicate
+                ? "This Order ID is already used. Please choose a different one."
+                : "Order creation failed: " + error.message,
             true
         );
 
@@ -603,6 +777,45 @@ async function init() {
     el("closeSignupBtn").addEventListener("click", closeSignup);
     el("modalBackdrop").addEventListener("click", closeSignup);
 
+    // Forgot password
+    el("openForgotBtn").addEventListener("click", openForgot);
+    el("closeForgotBtn").addEventListener("click", closeForgot);
+    el("forgotBackdrop").addEventListener("click", closeForgot);
+    el("forgotForm").addEventListener("submit", sendResetLink);
+    el("resetForm").addEventListener("submit", updatePassword);
+
+    // Opens the "new password" form when the user arrives from the email link.
+    supabaseClient.auth.onAuthStateChange(event => {
+        if (event === "PASSWORD_RECOVERY") {
+            recoveryMode = true;
+            showResetModal();
+        }
+    });
+
+    // Show / hide password buttons
+    document.querySelectorAll("[data-toggle-password]").forEach(button => {
+        button.addEventListener("click", () => {
+            const input = el(button.dataset.togglePassword);
+            const reveal = input.type === "password";
+
+            input.type = reveal ? "text" : "password";
+            input.classList.toggle("is-revealed", reveal);
+            button.textContent = reveal ? "Hide" : "Show";
+        });
+    });
+
+    // Escape closes the signup and forgot-password popups
+    document.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+
+        if (!el("signupModal").hidden) closeSignup();
+        if (!el("forgotModal").hidden) closeForgot();
+    });
+
+    // Search while typing
+    el("searchCustomer").addEventListener("input", renderOrders);
+    el("searchStatus").addEventListener("change", renderOrders);
+
     // Logout
     el("logoutBtn").addEventListener("click", logout);
 
@@ -650,6 +863,11 @@ async function init() {
 
     // Restore login session
     try {
+        if (recoveryMode) {
+            showResetModal();
+            return;
+        }
+
         const user = await getCurrentUser();
 
         if (user) {
@@ -657,6 +875,10 @@ async function init() {
             await loadOrders();
         } else {
             showLogin();
+
+            if (recoveryLinkError) {
+                showMessage("authMessage", recoveryLinkError, true);
+            }
         }
     } catch (error) {
         console.error("Initialization error:", error);
