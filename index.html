@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,49 +5,56 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WareFlow - Order Management</title>
 
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#5b4fe0">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 
 <body>
+<div class="bg-blob bg-blob-1" aria-hidden="true"></div>
+<div class="bg-blob bg-blob-2" aria-hidden="true"></div>
 
 <header class="topbar">
   <a class="brand" href="#">
     <span class="brand-mark">📦</span>
-    <span><strong>WareFlow</strong><small>ORDER MANAGEMENT</small></span>
+    <span class="brand-text"><strong>WareFlow</strong><small>ORDER MANAGEMENT</small></span>
   </a>
 
   <div class="topbar-right">
     <span class="live-pill"><i></i> System online</span>
     <span id="userLabel" class="user-label" hidden></span>
-    <button id="logoutBtn" class="button button-light" type="button" hidden>Sign out</button>
+    <button id="logoutBtn" class="button button-light button-small" type="button" hidden>Sign out</button>
   </div>
 </header>
 
 <main class="container">
 
-  <!-- LOGIN SECTION -->
+  <!-- ============ LOGIN ============ -->
   <section id="authPanel" class="auth-layout">
 
     <div class="welcome-copy">
       <span class="eyebrow">SMART WAREHOUSE WORKSPACE</span>
+      <h1>Every order.<br><span class="gradient-text">Under control.</span></h1>
+      <p class="lead">Track orders from pending to packed to shipped, all in one simple and secure workspace.</p>
 
-      <h1>Every order.<br><span>Under control.</span></h1>
+      <ul class="welcome-points">
+        <li><span class="point-icon">✓</span> Live order tracking</li>
+        <li><span class="point-icon">✓</span> Clear shipment reports</li>
+        <li><span class="point-icon">✓</span> Private, secure account access</li>
+      </ul>
 
-      <p>Track orders from pending to packed to shipped — all in one simple workspace.</p>
-
-      <div class="welcome-points">
-        <div><span class="point-icon">✓</span> Live order tracking</div>
-        <div><span class="point-icon">✓</span> Clear shipment reports</div>
-        <div><span class="point-icon">✓</span> Secure account access</div>
-      </div>
-
-      <div class="welcome-art">
-        <div class="art-card art-card-back">📋 <span>Order details</span></div>
+      <div class="welcome-art" aria-hidden="true">
+        <div class="art-card art-card-back">
+          <span class="art-dot"></span>
+          <div><strong>Order #1042</strong><small>3 items · Pending</small></div>
+        </div>
         <div class="art-card art-card-front">
           <span class="art-box">📦</span>
           <div><strong>Order ready!</strong><small>Moving to shipment</small></div>
@@ -58,7 +64,7 @@
     </div>
 
     <div class="auth-card">
-      <div class="auth-card-icon">👋</div>
+      <div class="card-icon">👋</div>
       <span class="eyebrow">WELCOME BACK</span>
       <h2>Login to your account</h2>
       <p class="muted">Enter your details to open your workspace.</p>
@@ -67,7 +73,7 @@
         <label>
           Email address
           <span class="input-wrap">
-            <span class="input-icon">👤</span>
+            <span class="input-icon">✉️</span>
             <input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
           </span>
         </label>
@@ -76,25 +82,31 @@
           Password
           <span class="input-wrap">
             <span class="input-icon">🔒</span>
-            <input id="password" type="password" autocomplete="current-password" minlength="6" required placeholder="Enter your password">
+            <input id="password" type="password" autocomplete="current-password" minlength="8" required placeholder="Enter your password">
+            <button type="button" class="toggle-pass" data-toggle-password="password">Show</button>
           </span>
         </label>
 
+        <div class="forgot-row">
+          <button type="button" id="openForgotBtn" class="link-button">Forgot password?</button>
+        </div>
+
         <button type="submit" class="button button-primary button-wide">Login <span>→</span></button>
       </form>
+
+      <p id="authMessage" class="message" aria-live="polite"></p>
 
       <div class="auth-divider"><span>NEW HERE?</span></div>
 
       <button type="button" id="openSignupBtn" class="button button-outline button-wide">Create an account</button>
 
-      <p id="authMessage" class="message" aria-live="polite"></p>
       <p class="auth-footnote">Your warehouse workspace, organized in one place.</p>
     </div>
 
   </section>
 
 
-  <!-- DASHBOARD SECTION -->
+  <!-- ============ DASHBOARD ============ -->
   <section id="appPanel" hidden>
 
     <div class="dashboard-heading">
@@ -110,38 +122,36 @@
       </div>
     </div>
 
-
-    <!-- STATISTICS -->
+    <!-- Stats -->
     <section class="stats">
       <article class="stat stat-total">
-        <div class="stat-top"><span>Total Orders</span><span>🧾</span></div>
+        <div class="stat-top"><span>Total Orders</span><span class="stat-icon">🧾</span></div>
         <strong id="totalCount">0</strong>
         <small>All registered orders</small>
       </article>
 
       <article class="stat stat-pending">
-        <div class="stat-top"><span>Pending</span><span>⏳</span></div>
+        <div class="stat-top"><span>Pending</span><span class="stat-icon">⏳</span></div>
         <strong id="pendingCount">0</strong>
         <small>Waiting to be packed</small>
       </article>
 
       <article class="stat stat-packed">
-        <div class="stat-top"><span>Packed</span><span>📦</span></div>
+        <div class="stat-top"><span>Packed</span><span class="stat-icon">📦</span></div>
         <strong id="packedCount">0</strong>
         <small>Ready for shipment</small>
       </article>
 
       <article class="stat stat-shipped">
-        <div class="stat-top"><span>Shipped</span><span>🚚</span></div>
+        <div class="stat-top"><span>Shipped</span><span class="stat-icon">🚚</span></div>
         <strong id="shippedCount">0</strong>
         <small>Successfully shipped</small>
       </article>
     </section>
 
-
     <div class="dashboard-grid">
 
-      <!-- PLACE ORDER -->
+      <!-- Place order -->
       <section class="panel">
         <div class="panel-heading">
           <div>
@@ -177,8 +187,7 @@
         </form>
       </section>
 
-
-      <!-- SEARCH AND REPORT -->
+      <!-- Search + report -->
       <section class="panel">
         <div class="panel-heading">
           <div>
@@ -223,8 +232,7 @@
 
     </div>
 
-
-    <!-- ALL ORDERS -->
+    <!-- All orders -->
     <section class="panel orders-panel">
       <div class="panel-heading panel-heading-row">
         <div>
@@ -232,7 +240,7 @@
           <h2>All Orders</h2>
           <p class="muted">Orders saved in your online database.</p>
         </div>
-        <button type="button" id="refreshBtn" class="button button-light">↻ Refresh</button>
+        <button type="button" id="refreshBtn" class="button button-light button-small">↻ Refresh</button>
       </div>
 
       <div class="table-wrap">
@@ -255,8 +263,7 @@
       <p id="listMessage" class="message" aria-live="polite"></p>
     </section>
 
-
-    <!-- SHIPMENT REPORT -->
+    <!-- Shipment report -->
     <section id="shipmentReportPanel" class="panel orders-panel report-panel" hidden>
       <div class="panel-heading panel-heading-row">
         <div>
@@ -264,7 +271,7 @@
           <h2>Shipment Report</h2>
           <p class="muted">All orders currently marked as shipped.</p>
         </div>
-        <button type="button" id="closeReportBtn" class="button button-light">Close report ✕</button>
+        <button type="button" id="closeReportBtn" class="button button-light button-small">Close report ✕</button>
       </div>
 
       <p id="shipmentCount" class="report-total"></p>
@@ -289,22 +296,21 @@
 
   </section>
 
-
   <footer>
-    WareFlow · Warehouse Order Fulfillment Tracker · Student demo project
+    WareFlow · Warehouse Order Fulfillment Tracker
   </footer>
 
 </main>
 
 
-<!-- SIGNUP MODAL -->
+<!-- ============ SIGNUP MODAL ============ -->
 <div id="signupModal" class="modal" hidden>
   <div class="modal-backdrop" id="modalBackdrop"></div>
 
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="signupTitle">
     <button type="button" id="closeSignupBtn" class="modal-close" aria-label="Close">✕</button>
 
-    <div class="auth-card-icon">✨</div>
+    <div class="card-icon">✨</div>
     <span class="eyebrow">GET STARTED</span>
     <h2 id="signupTitle">Create your account</h2>
     <p class="muted">Set up your login details to continue.</p>
@@ -313,7 +319,7 @@
       <label>
         Email address
         <span class="input-wrap">
-          <span class="input-icon">👤</span>
+          <span class="input-icon">✉️</span>
           <input id="signupEmail" type="email" autocomplete="email" required placeholder="you@example.com">
         </span>
       </label>
@@ -322,7 +328,8 @@
         Password
         <span class="input-wrap">
           <span class="input-icon">🔒</span>
-          <input id="signupPassword" type="password" minlength="6" required placeholder="At least 6 characters">
+          <input id="signupPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+          <button type="button" class="toggle-pass" data-toggle-password="signupPassword">Show</button>
         </span>
       </label>
 
@@ -330,7 +337,8 @@
         Confirm password
         <span class="input-wrap">
           <span class="input-icon">🔐</span>
-          <input id="confirmPassword" type="password" minlength="6" required placeholder="Enter password again">
+          <input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter password again">
+          <button type="button" class="toggle-pass" data-toggle-password="confirmPassword">Show</button>
         </span>
       </label>
 
@@ -338,6 +346,72 @@
     </form>
 
     <p id="signupMessage" class="message" aria-live="polite"></p>
+  </div>
+</div>
+
+
+<!-- ============ FORGOT PASSWORD MODAL ============ -->
+<div id="forgotModal" class="modal" hidden>
+  <div class="modal-backdrop" id="forgotBackdrop"></div>
+
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="forgotTitle">
+    <button type="button" id="closeForgotBtn" class="modal-close" aria-label="Close">✕</button>
+
+    <div class="card-icon">🔑</div>
+    <span class="eyebrow">ACCOUNT RECOVERY</span>
+    <h2 id="forgotTitle">Forgot your password?</h2>
+    <p class="muted">Enter your email and we will send you a link to set a new password.</p>
+
+    <form id="forgotForm" class="auth-form">
+      <label>
+        Email address
+        <span class="input-wrap">
+          <span class="input-icon">✉️</span>
+          <input id="forgotEmail" type="email" autocomplete="email" required placeholder="you@example.com">
+        </span>
+      </label>
+
+      <button type="submit" class="button button-primary button-wide">Send reset link <span>→</span></button>
+    </form>
+
+    <p id="forgotMessage" class="message" aria-live="polite"></p>
+  </div>
+</div>
+
+
+<!-- ============ RESET PASSWORD MODAL (opens from the email link) ============ -->
+<div id="resetModal" class="modal" hidden>
+  <div class="modal-backdrop"></div>
+
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <div class="card-icon">🔐</div>
+    <span class="eyebrow">NEW PASSWORD</span>
+    <h2 id="resetTitle">Set a new password</h2>
+    <p class="muted">Choose a new password for your account.</p>
+
+    <form id="resetForm" class="auth-form">
+      <label>
+        New password
+        <span class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+          <button type="button" class="toggle-pass" data-toggle-password="newPassword">Show</button>
+        </span>
+      </label>
+
+      <label>
+        Confirm new password
+        <span class="input-wrap">
+          <span class="input-icon">🔐</span>
+          <input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter password again">
+          <button type="button" class="toggle-pass" data-toggle-password="confirmNewPassword">Show</button>
+        </span>
+      </label>
+
+      <button type="submit" class="button button-primary button-wide">Update password <span>→</span></button>
+    </form>
+
+    <p id="resetMessage" class="message" aria-live="polite"></p>
   </div>
 </div>
 
