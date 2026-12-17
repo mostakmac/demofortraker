@@ -813,3 +813,102 @@ tbody tr:hover td.empty { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* =========================================================
+   UI improvements: desktop + mobile
+   ========================================================= */
+
+/* ---------- Laptop / desktop ---------- */
+@media (min-width: 961px) {
+  .dashboard-grid { align-items: stretch; }
+  .table-wrap { max-height: 60vh; overflow: auto; }
+  th { position: sticky; top: 0; z-index: 1; }
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 640px) {
+  .container { padding: 16px 12px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .bg-blob { display: none; }
+  .topbar { padding: 8px 12px; }
+  .topbar-right { flex-wrap: nowrap; min-width: 0; }
+  .brand { gap: 8px; }
+  .brand-mark { width: 36px; height: 36px; font-size: 1.1rem; }
+  .brand-text small { display: none; }
+  .user-label { max-width: 110px; }
+
+  /* 16px stops iPhone from zooming on focus */
+  input, select { font-size: 16px; min-height: 48px; }
+  .button { min-height: 46px; }
+  .button-small { min-height: 40px; }
+  .link-button { min-height: 36px; }
+
+  /* Login: short heading, form visible early */
+  .auth-layout { gap: 18px; }
+  .welcome-copy { text-align: center; }
+  .welcome-copy h1 { font-size: 2rem; }
+  .lead { margin: 10px auto 0; font-size: 0.95rem; }
+  .welcome-points, .card-icon, .auth-footnote { display: none; }
+  .auth-card { padding: 20px 16px; border-radius: 20px; }
+
+  /* Dashboard header and stats */
+  .dashboard-heading { margin-bottom: 14px; }
+  .dashboard-heading .eyebrow, .dashboard-heading .muted, .dashboard-date { display: none; }
+  .stats { gap: 8px; margin-bottom: 14px; }
+  .stat { padding: 12px; border-radius: 14px; }
+  .stat:hover { transform: none; }
+  .stat small { display: none; }
+  .stat strong { margin: 6px 0 0; font-size: 1.7rem; }
+  .stat-icon { width: 30px; height: 30px; }
+
+  /* Panels and forms */
+  .dashboard-grid { gap: 12px; margin-bottom: 12px; }
+  .panel { padding: 16px 14px; }
+  .orders-panel { margin-bottom: 12px; }
+  .panel-heading { margin-bottom: 16px; }
+  .heading-icon, .panel-kicker { display: none; }
+  .item-row { grid-template-columns: minmax(0, 1fr) 72px auto; gap: 6px; padding: 8px; }
+  .item-row input { padding: 10px; }
+  .item-row .remove-btn { grid-column: auto; min-height: 44px; padding: 8px; }
+  #orderForm > .button, .button-row .button { width: 100%; }
+  .report-callout .button { width: 100%; }
+
+  /* Tables become cards */
+  .table-wrap { overflow: visible; border: 0; }
+  table { display: block; min-width: 0; }
+  thead { display: none; }
+  tbody { display: grid; gap: 10px; }
+  tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  td::before { display: block; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  td.empty { grid-column: 1 / -1; padding: 16px; }
+
+  #ordersBody td:not(.empty):nth-child(1)::before,
+  #shipmentReportBody td:not(.empty):nth-child(1)::before { content: "Order ID"; }
+  #ordersBody td:nth-child(2)::before,
+  #shipmentReportBody td:nth-child(2)::before { content: "Customer"; }
+  #ordersBody td:nth-child(3), #ordersBody td:nth-child(5) { grid-column: 1 / -1; }
+  #ordersBody td:nth-child(3)::before { content: "Items"; }
+  #ordersBody td:nth-child(4) { grid-column: 2; grid-row: 1; justify-self: end; }
+  #ordersBody td:nth-child(5) button { width: 100%; min-height: 44px; font-size: 0.9rem; }
+  #shipmentReportBody td:nth-child(3)::before { content: "Item ID"; }
+  #shipmentReportBody td:nth-child(4)::before { content: "Quantity"; }
+  #shipmentReportBody td:nth-child(5) { grid-column: 1 / -1; }
+
+  /* Modals become bottom sheets */
+  .modal { padding: 0; place-items: end stretch; }
+  .modal-card {
+    max-width: none;
+    max-height: 92dvh;
+    overflow-y: auto;
+    padding: 24px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px 22px 0 0;
+  }
+}
